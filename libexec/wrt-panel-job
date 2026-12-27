@@ -1,0 +1,37 @@
+#!/bin/sh
+# Допоміжний сценарій вебпанелі: запускає довгу дію з пакетами у фоні, щоб вона не обривалась
+# через обмеження часу в rpcd (30 с). Панель читає перебіг із /tmp/wrt-panel-job.log,
+# а код завершення з /tmp/wrt-panel-job.rc. Приймає лише перелічені нижче дії.
+LOG=/tmp/wrt-panel-job.log
+RC=/tmp/wrt-panel-job.rc
+PID=/tmp/wrt-panel-job.pid
+
+if [ -x /usr/bin/apk ]; then
+	UPD="apk update"; ADD="apk add"; DEL="apk del"; ADDF="apk add --allow-untrusted /tmp/upload.apk"
+elif [ -x /bin/opkg ]; then
+	UPD="opkg update"; ADD="opkg install"; DEL="opkg remove"; ADDF="opkg install /tmp/upload.ipk"
+else
+	echo "no package manager"; exit 3
+fi
+
+case "$2" in *[!a-zA-Z0-9_.+-]*) echo "bad package name"; exit 2 ;; esac
+case "$1" in
+	update) CMD="$UPD" ;;
+	install) [ -n "$2" ] || exit 2; CMD="$ADD $2" ;;
+	remove) [ -n "$2" ] || exit 2; CMD="$DEL $2" ;;
+	install-file) CMD="$ADDF" ;;
+	*) echo "usage: $0 update | install <pkg> | remove <pkg> | install-file"; exit 2 ;;
+esac
+
+if [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null; then
+	echo "busy"; exit 4
+fi
+rm -f "$RC"
+: > "$LOG"
+(
+	$CMD >>"$LOG" 2>&1
+	echo $? > "$RC"
+	rm -f "$PID" /tmp/upload.apk /tmp/upload.ipk
+) </dev/null >/dev/null 2>&1 &
+echo $! > "$PID"
+echo "started"

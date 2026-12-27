@@ -1,0 +1,85 @@
+{
+	"wrt-panel": {
+		"description": "Web panel: status and settings",
+		"read": {
+			"ubus": {
+				"system": [ "board", "info" ],
+				"network.interface": [ "dump" ],
+				"network.device": [ "status" ],
+				"network.wireless": [ "status" ],
+				"iwinfo": [ "info", "assoclist", "scan", "freqlist", "txpowerlist", "countrylist", "devices" ],
+				"log": [ "read" ],
+				"rc": [ "list" ],
+				"uci": [ "configs", "get", "changes", "state" ],
+				"file": [ "read", "list", "stat" ],
+				"luci": [ "getProcessList", "getConntrackList", "getTimezones", "getMountPoints", "getBlockDevices", "getLEDs", "getFeatures", "getVersion" ],
+				"luci-rpc": [ "getDHCPLeases", "getHostHints", "getWirelessDevices", "getNetworkDevices", "getBoardJSON" ],
+				"luci.upnp": [ "get_status" ]
+			},
+			"uci": [ "*" ],
+			"file": {
+				"/etc/*": [ "read", "list", "stat" ],
+				"/tmp/*": [ "read", "list", "stat" ],
+				"/proc/*": [ "read" ],
+				"/sys/class/leds": [ "list" ],
+				"/usr/bin/apk": [ "stat" ],
+				"/bin/opkg": [ "stat" ],
+				"/usr/bin/apk list *": [ "exec" ],
+				"/bin/opkg list*": [ "exec" ],
+				"/sbin/logread": [ "exec" ],
+				"/bin/dmesg": [ "exec" ],
+				"/bin/ps": [ "exec" ],
+				"/sbin/ip -[46] route show table all": [ "exec" ],
+				"/sbin/ip -[46] neigh show": [ "exec" ],
+				"/usr/sbin/nft --terse list ruleset": [ "exec" ],
+				"/usr/sbin/nft --terse --json list ruleset": [ "exec" ],
+				"/sbin/sysupgrade --list-backup": [ "exec" ],
+				"/bin/ping": [ "exec" ],
+				"/bin/ping6": [ "exec" ],
+				"/usr/bin/ping": [ "exec" ],
+				"/usr/bin/ping6": [ "exec" ],
+				"/bin/traceroute": [ "exec" ],
+				"/usr/bin/traceroute": [ "exec" ],
+				"/usr/bin/nslookup": [ "exec" ]
+			},
+			"cgi-io": [ "backup", "download" ]
+		},
+		"write": {
+			"ubus": {
+				"system": [ "reboot", "validate_firmware_image" ],
+				"rc": [ "init" ],
+				"uci": [ "add", "set", "delete", "rename", "order", "apply", "confirm", "rollback", "revert" ],
+				"file": [ "write", "remove", "exec" ],
+				"hostapd.*": [ "del_client" ],
+				"luci": [ "setPassword", "setLocaltime", "setInitAction" ],
+				"rpc-sys": [ "password_set" ],
+				"luci.upnp": [ "delete_rule" ]
+			},
+			"uci": [ "*" ],
+			"file": {
+				"/etc/crontabs/root": [ "write" ],
+				"/etc/rc.local": [ "write" ],
+				"/etc/sysupgrade.conf": [ "write" ],
+				"/etc/dropbear/authorized_keys": [ "write" ],
+				"/etc/apk/repositories.d/customfeeds.list": [ "write" ],
+				"/etc/apk/repositories.d/distfeeds.list": [ "write" ],
+				"/etc/opkg/customfeeds.conf": [ "write" ],
+				"/etc/opkg/distfeeds.conf": [ "write" ],
+				"/tmp/firmware.bin": [ "write", "remove" ],
+				"/tmp/backup.tar.gz": [ "write", "remove" ],
+				"/tmp/upload.apk": [ "write", "remove" ],
+				"/tmp/upload.ipk": [ "write", "remove" ],
+				"/sbin/ifup": [ "exec" ],
+				"/sbin/ifdown": [ "exec" ],
+				"/sbin/wifi": [ "exec" ],
+				"/bin/kill": [ "exec" ],
+				"/etc/init.d/cron reload": [ "exec" ],
+				"/usr/libexec/wrt-panel-job": [ "exec" ],
+				"/bin/tar -tzf /tmp/backup.tar.gz": [ "exec" ],
+				"/sbin/sysupgrade": [ "exec" ],
+				"/sbin/firstboot -r -y": [ "exec" ]
+			},
+			"cgi-io": [ "upload" ]
+		}
+	}
+}

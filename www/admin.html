@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="dark light">
+<title>Налаштування роутера</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="panel.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-router" viewBox="0 0 24 24"><path d="M4 14h16a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2Zm2.5 3.5h.01M10 17.5h.01M17 14V8m-3.5 1.5a5 5 0 0 1 7 0M11 7a8.5 8.5 0 0 1 12 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<main id="login" class="login" hidden>
+  <form id="login-form" class="card login-card" novalidate>
+    <svg class="logo" aria-hidden="true"><use href="#i-router"/></svg>
+    <h1>Налаштування роутера</h1>
+    <label for="user">Користувач</label>
+    <input id="user" name="username" type="text" value="root" autocomplete="username" spellcheck="false">
+    <label for="pw">Пароль</label>
+    <input id="pw" name="password" type="password" autocomplete="current-password" aria-describedby="login-err">
+    <p id="login-err" class="err" role="alert"></p>
+    <button id="login-btn" class="btn primary" type="submit">Увійти</button>
+  </form>
+</main>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="brand">
+      <svg class="logo" aria-hidden="true"><use href="#i-router"/></svg>
+      <div>
+        <h1 id="host">Роутер</h1>
+        <p id="model" class="muted small"></p>
+      </div>
+    </div>
+    <div class="actions">
+      <a class="btn" href="index.html">Огляд</a>
+      <button id="logout" class="btn" type="button">Вийти</button>
+    </div>
+  </header>
+  <div class="shell">
+    <details id="navbox" class="navbox" open>
+      <summary class="btn">Меню</summary>
+      <nav id="nav" class="nav" aria-label="Розділи"></nav>
+    </details>
+    <main id="view" class="view"></main>
+  </div>
+</div>
+
+<div id="toasts" class="toasts"></div>
+<dialog id="dlg" class="dlg"></dialog>
+<dialog id="busy" class="dlg busy"></dialog>
+<noscript><p class="card">Панелі потрібен JavaScript.</p></noscript>
+<script src="core.js"></script>
+<script src="pages-net.js"></script>
+<script src="pages-status.js"></script>
+<script src="pages-sys.js"></script>
+<script src="start.js"></script>
+</body>
+</html>

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="dark light">
+<title>Панель роутера</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-router" viewBox="0 0 24 24"><path d="M4 14h16a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2Zm2.5 3.5h.01M10 17.5h.01M17 14V8m-3.5 1.5a5 5 0 0 1 7 0M11 7a8.5 8.5 0 0 1 12 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v15m0 0-6-6m6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V5m0 0-6 6m6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<!-- Вхід -->
+<main id="login" class="login" hidden>
+  <form id="login-form" class="card login-card" novalidate>
+    <svg class="logo" aria-hidden="true"><use href="#i-router"/></svg>
+    <h1>Панель роутера</h1>
+    <p class="muted">Вхід паролем роутера. Користувач: <b>root</b></p>
+    <label for="pw">Пароль</label>
+    <input id="pw" name="password" type="password" autocomplete="current-password" aria-describedby="login-err">
+    <p id="login-err" class="err" role="alert"></p>
+    <button id="login-btn" class="btn primary" type="submit">Увійти</button>
+      </form>
+</main>
+
+<!-- Панель -->
+<div id="app" hidden>
+  <header class="top">
+    <div class="brand">
+      <svg class="logo" aria-hidden="true"><use href="#i-router"/></svg>
+      <div>
+        <h1 id="host">Роутер</h1>
+        <p id="model" class="muted small"></p>
+      </div>
+    </div>
+    <div class="actions">
+      <p class="live-wrap"><span id="live" class="live"><span class="dot"></span><span id="live-text" role="status" aria-live="polite">з'єднання…</span></span> <span id="live-age" class="muted small num"></span></p>
+      <button id="pause" class="btn" type="button" aria-pressed="false">Пауза</button>
+      <a class="btn" href="admin.html">Налаштування</a>
+      <button id="logout" class="btn" type="button">Вийти</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="tiles" aria-label="Стан">
+      <article class="card tile" aria-labelledby="t-wan">
+        <h2 id="t-wan">Інтернет</h2>
+        <p id="wan-state" class="big"><span class="dot"></span><span>…</span></p>
+        <dl class="kv">
+          <dt>Адреса</dt><dd id="wan-ip">—</dd>
+          <dt>Шлюз</dt><dd id="wan-gw">—</dd>
+          <dt>DNS</dt><dd id="wan-dns">—</dd>
+          <dt>На зв'язку</dt><dd id="wan-up">—</dd>
+        </dl>
+      </article>
+
+      <article class="card tile" aria-labelledby="t-speed">
+        <h2 id="t-speed">Швидкість зараз</h2>
+        <p class="speed"><svg class="ic down" aria-hidden="true"><use href="#i-down"/></svg><span class="sr">Завантаження</span><b id="sp-down" class="big num">—</b></p>
+        <p class="speed"><svg class="ic up" aria-hidden="true"><use href="#i-up"/></svg><span class="sr">Віддача</span><b id="sp-up" class="big num">—</b></p>
+        <svg id="spark" class="spark" viewBox="0 0 120 32" preserveAspectRatio="none" aria-hidden="true">
+          <polyline id="spark-down" class="down" fill="none" points=""/>
+          <polyline id="spark-up" class="up" fill="none" points=""/>
+        </svg>
+        <p id="sp-note" class="muted small">остання хвилина</p>
+      </article>
+
+      <article class="card tile" aria-labelledby="t-mem">
+        <h2 id="t-mem">Пам'ять і місце</h2>
+        <p class="row"><span>Пам'ять</span><b id="mem-pct" class="num">—</b></p>
+        <div class="bar" id="mem-bar" role="img" aria-label="Зайнято пам'яті"><i></i></div>
+        <p id="mem-note" class="muted small">—</p>
+        <p class="row"><span>Флеш</span><b id="fl-pct" class="num">—</b></p>
+        <div class="bar" id="fl-bar" role="img" aria-label="Зайнято флеш-пам'яті"><i></i></div>
+        <p id="fl-note" class="muted small">—</p>
+      </article>
+
+      <article class="card tile" aria-labelledby="t-sys">
+        <h2 id="t-sys">Система</h2>
+        <p class="row"><span>Навантаження за 1 хв</span><b id="load-1" class="num">—</b></p>
+        <p id="load-note" class="muted small"></p>
+        <dl class="kv">
+          <dt>Працює</dt><dd id="uptime">—</dd>
+          <dt>Прошивка</dt><dd id="fw">—</dd>
+          <dt>Пристроїв</dt><dd id="dev-count">—</dd>
+        </dl>
+      </article>
+    </section>
+
+    <section class="card" aria-labelledby="h-dev">
+      <div class="head">
+        <h2 id="h-dev">Пристрої в мережі</h2>
+        <label class="sr" for="filter">Пошук пристрою</label>
+        <input id="filter" type="search" placeholder="Пошук: назва, адреса" autocomplete="off">
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr>
+            <th scope="col">Назва</th><th scope="col" class="hide-sm">Адреса</th><th scope="col" class="hide-sm">Підключення</th>
+            <th scope="col">Сигнал</th><th scope="col" class="hide-sm">Швидкість з'єднання</th><th scope="col" class="hide-sm">Оренда</th>
+          </tr></thead>
+          <tbody id="dev-body"><tr><td colspan="6" class="muted">Завантаження…</td></tr></tbody>
+        </table>
+      </div>
+      <p class="muted small note">Пристрої на Wi-Fi підключені просто зараз. Решта показані за виданими адресами: це дротові пристрої, а також ті, що вже від'єднались.</p>
+    </section>
+
+    <div class="two">
+      <section class="card" aria-labelledby="h-wifi">
+        <div class="head"><h2 id="h-wifi">Wi-Fi</h2></div>
+        <div id="wifi-list" class="list"><p class="muted">Завантаження…</p></div>
+      </section>
+      <section class="card" aria-labelledby="h-net">
+        <div class="head"><h2 id="h-net">Мережі</h2></div>
+        <div class="scroll">
+          <table>
+            <thead><tr><th scope="col">Мережа</th><th scope="col">Стан</th><th scope="col">Адреса</th><th scope="col" class="hide-sm">Отримано</th><th scope="col" class="hide-sm">Надіслано</th></tr></thead>
+            <tbody id="net-body"><tr><td colspan="5" class="muted">Завантаження…</td></tr></tbody>
+          </table>
+        </div>
+        <p id="net-note" class="muted small note hide-sm" hidden>На роутері ввімкнено прискорення трафіку, тому лічильник домашньої мережі неповний і його приховано. Лічильник порту wan точний.</p>
+      </section>
+    </div>
+
+    <p class="muted small foot">Ця сторінка лише показує стан. Змінити щось: <a class="link" href="admin.html">Налаштування</a>.</p>
+  </main>
+</div>
+
+<noscript><p class="card">Панелі потрібен JavaScript.</p></noscript>
+<script src="panel.js"></script>
+</body>
+</html>
