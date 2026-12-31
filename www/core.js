@@ -535,7 +535,7 @@
       var f = P.feat; f.board = (r[0][0].ok && r[0][0].data) || {}; f.configs = (r[0][1].ok && r[0][1].data.configs) || [];
       f.objs = (r[1] && r[1].result) || {}; f.cgi = r[2];
       f.acl = r[0][1].ok;
-      f.wifi = f.configs.indexOf('wireless') >= 0; f.luci = f.configs.indexOf('luci') >= 0;
+      f.wifi = f.configs.indexOf('wireless') >= 0; f.luci = !!f.objs.luci;
       $('host').textContent = f.board.hostname || T('Router'); $('model').textContent = f.board.model || '';
     });
   }

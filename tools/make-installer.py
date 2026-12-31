@@ -6,6 +6,12 @@
 With --lang the texts are written into the pages at build time: no language switch,
 no translation file on the router, a smaller panel. Use "en" for English only.
 
+    python tools/make-installer.py --lang uk --tree DIR
+
+With --tree no installer is written: the same files go into DIR under their final paths
+(DIR/www/panel/..., DIR/usr/share/rpcd/acl.d/..., DIR/usr/libexec/...), ready to be put
+into a firmware image (OpenWrt ImageBuilder: make image FILES=DIR).
+
 The script runs on the router (OpenWrt) and has these modes:
     check      only checks that the panel fits and will work; writes nothing (default)
     install    writes the panel files, the rpcd ACL and the helper script; verifies checksums
@@ -215,6 +221,7 @@ def main():
         old = [f for f in WWW if f.startswith('lang-')]
         targets = [t for t in TARGETS if not t[1].startswith('www/lang-')]
     out_path = os.path.join(APP, 'dist', 'install-%s.sh' % lang if lang else 'install.sh')
+    tree = sys.argv[sys.argv.index('--tree') + 1] if '--tree' in sys.argv else None
     parts, meta, total = [], [], 0
     for key, src, dest, mode in targets:
         data = open(os.path.join(APP, src), 'rb').read().replace(b'\r\n', b'\n')
@@ -223,11 +230,22 @@ def main():
         if not data.endswith(b'\n'):
             data += b'\n'
         total += len(data)
+        if tree:
+            dst = os.path.join(tree, dest.replace('@DIR@', '/www/panel').lstrip('/'))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            with open(dst, 'wb') as fh:
+                fh.write(data)
+            if mode == '755' and os.name != 'nt':
+                os.chmod(dst, 0o755)
+            continue
         mark = 'WRT_PANEL_EOF_' + key.upper()
         text = data.decode('utf-8')
         assert mark not in text and '\x00' not in text, src
         meta += ['SUM_%s=%s' % (key, hashlib.sha256(data).hexdigest()), "DST_%s='%s'" % (key, dest), 'MODE_%s=%s' % (key, mode)]
         parts.append("emit_%s() {\ncat <<'%s'\n%s%s\n}\n" % (key, mark, text, mark))
+    if tree:
+        print('done: files written to %s: %d, panel size %d KB%s' % (tree, len(targets), (total + 1023) // 1024, ', language: ' + lang if lang else ''))
+        return
     need = total // 1024 + 64
     head = (HEAD.replace('@BUILT@', time.strftime('%d.%m.%Y %H:%M')).replace('@KEYS@', ' '.join(t[0] for t in targets))
             .replace('@META@', '\n'.join(meta)).replace('@NEED@', str(need)))

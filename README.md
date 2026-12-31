@@ -41,10 +41,12 @@ Optional packages; without them the panel shows less:
 | Package | What it adds |
 |---|---|
 | `rpcd-mod-iwinfo` | who is on Wi-Fi, signal, Wi-Fi scan |
-| `rpcd-mod-luci` | password change, time zone list, connection and process lists with CPU share |
+| `rpcd-mod-luci` | names of devices in the DHCP lease list, Wi-Fi radio details |
+| `rpcd-mod-rpcsys` | password change on an image without LuCI |
 | `cgi-io` | backup download, restore, firmware upgrade from a file |
+| `luci-base` | time zone picker, "sync time with this device", CPU share in the process list, the UPnP port list (with `luci-app-upnp`) |
 
-LuCI is not needed for the panel, and does not get in the way: both can be installed side by side.
+LuCI is not needed for the panel, and does not get in the way: both can be installed side by side. On an image without LuCI every page still opens; only the extras from the last row of the table are missing.
 
 ## Install
 
@@ -70,6 +72,12 @@ If the router needs a single language, bake it in at build time:
     ssh root@192.168.1.1 'ash -s -- install' < dist/install-uk.sh
 
 The texts are written straight into the pages: there is no language switch and no translation file on the router, and the panel is smaller (about 190 KB in Ukrainian, 175 KB with `--lang en`, against 235 KB with all languages). Installing such a build over a full one removes the translation files that are no longer needed.
+
+### Building the panel into a firmware image
+
+    python tools/make-installer.py --lang uk --tree files
+
+writes the same files into `files/` under their final paths (`files/www/panel/...`, `files/usr/share/rpcd/acl.d/...`, `files/usr/libexec/...`) instead of an installer. Pass that directory to the OpenWrt ImageBuilder (`make image FILES=files ...`); set mode 755 on `usr/libexec/wrt-panel-job` if you build on Windows.
 
 Other modes of the same script:
 
