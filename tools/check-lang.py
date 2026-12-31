@@ -31,7 +31,7 @@ def used():
             keys.setdefault(unescape(m.group(1)), name)
     for path in sorted(glob.glob(os.path.join(WWW, '*.html'))):
         name = os.path.basename(path)
-        html = re.sub(r'<!--.*?-->|<(script|style|noscript)\b.*?</\1>', '', open(path, encoding='utf-8').read(), flags=re.S)
+        html = re.sub(r'<!--.*?-->|<(script|style)\b.*?</\1>', '', open(path, encoding='utf-8').read(), flags=re.S)
         for m in re.finditer(r'<title>(.*?)</title>', html, re.S):
             keys.setdefault(m.group(1).strip(), name)
         for m in ATTR.finditer(html):

@@ -62,6 +62,15 @@ Install:
 
 The panel opens at `http://<router>/panel/`.
 
+### One language only
+
+If the router needs a single language, bake it in at build time:
+
+    python tools/make-installer.py --lang uk
+    ssh root@192.168.1.1 'ash -s -- install' < dist/install-uk.sh
+
+The texts are written straight into the pages: there is no language switch and no translation file on the router, and the panel is smaller (about 190 KB in Ukrainian, 175 KB with `--lang en`, against 235 KB with all languages). Installing such a build over a full one removes the translation files that are no longer needed.
+
 Other modes of the same script:
 
 | Mode | What it does |
@@ -141,6 +150,6 @@ MIT, see [LICENSE](LICENSE).
     ssh root@192.168.1.1 'ash -s -- check' < dist/install.sh
     ssh root@192.168.1.1 'ash -s -- install' < dist/install.sh
 
-Панель відкривається за адресою `http://<адреса роутера>/panel/`. Режим `start-on` робить її початковою сторінкою роутера, `uninstall` прибирає все встановлене.
+Панель відкривається за адресою `http://<адреса роутера>/panel/`. Щоб поставити лише одну мову, без перемикача й файла перекладу: `python tools/make-installer.py --lang uk`, далі той самий `install` з файла `dist/install-uk.sh`. Режим `start-on` робить її початковою сторінкою роутера, `uninstall` прибирає все встановлене.
 
 **Переклад.** Скопіюйте `www/lang-uk.js` у `www/lang-<код>.js`, перекладіть праві частини рядків, допишіть мову в список `LANGS` на початку `www/i18n.js` і запустіть `python tools/check-lang.py`.

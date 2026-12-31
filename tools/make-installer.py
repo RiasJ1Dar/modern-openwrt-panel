@@ -1,6 +1,10 @@
 """Build the panel installer: one shell script for the router with every file inside.
 
-    python tools/make-installer.py        ->  dist/install.sh
+    python tools/make-installer.py              ->  dist/install.sh      (all languages, with a switch)
+    python tools/make-installer.py --lang uk    ->  dist/install-uk.sh   (one language baked in)
+
+With --lang the texts are written into the pages at build time: no language switch,
+no translation file on the router, a smaller panel. Use "en" for English only.
 
 The script runs on the router (OpenWrt) and has these modes:
     check      only checks that the panel fits and will work; writes nothing (default)
@@ -13,12 +17,15 @@ From a computer:   ssh root@<router> 'ash -s -- check' < dist/install.sh
 On the router:     ash install.sh check
 """
 import hashlib
+import html
+import json
 import os
+import re
+import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.normpath(os.path.join(HERE, '..'))
-OUT = os.path.join(APP, 'dist', 'install.sh')
 
 WWW = sorted(f for f in os.listdir(os.path.join(APP, 'www')) if os.path.isfile(os.path.join(APP, 'www', f)))
 # (key, file in the repo, path on the router, mode); @DIR@ = <web root>/panel
@@ -146,10 +153,73 @@ echo "== installed: http://<router>/panel/"
 '''
 
 
+LIT = re.compile(r"\bT\('((?:[^'\\]|\\.)*)'\)")
+STUB = "/* one language, baked in at build time by tools/make-installer.py --lang */\nwindow.T = function (s) { return s; };\nwindow.I18N = { lang: '%s' };\n"
+
+
+def js_text(s):
+    return s.replace('\\n', '\n').replace("\\'", "'").replace('\\\\', '\\')
+
+
+def js_quote(s):
+    return "'" + s.replace('\\', '\\\\').replace("'", "\\'").replace('\n', '\\n') + "'"
+
+
+def bake(name, text, lang, d):
+    """One file of www with the language written in: texts translated, switch removed."""
+    if name == 'i18n.js':
+        return STUB % lang
+    if name.endswith('.js'):
+        return LIT.sub(lambda m: js_quote(d.get(js_text(m.group(1)), js_text(m.group(1)))), text)
+    if not name.endswith('.html'):
+        return text
+
+    def words(t):
+        m = re.match(r'^(\s*)(.*?)(\s*)$', t, re.S)
+        key = html.unescape(m.group(2))
+        return m.group(1) + html.escape(d[key], quote=False) + m.group(3) if key in d else t
+
+    def tag(t):
+        if t.startswith('<!--'):
+            return t
+        if re.match(r'<select\b[^>]*\bclass="lang"', t):
+            return '\x00'
+        if re.match(r'<html\b', t):
+            return re.sub(r'lang="[^"]*"', 'lang="%s"' % lang, t)
+        m = re.match(r'<script src="i18n\.js" data-app="([^"]*)">', t)
+        if m:
+            return '<script src="i18n.js"></script>\n' + '</script>\n'.join('<script src="%s">' % a for a in m.group(1).split())
+        return re.sub(r'\b(placeholder|aria-label|title)="([^"]*)"',
+                      lambda a: '%s="%s"' % (a.group(1), html.escape(d.get(html.unescape(a.group(2)), html.unescape(a.group(2))))), t)
+
+    out, pos = [], 0
+    for m in re.finditer(r'<!--.*?-->|<[^>]+>', text, re.S):
+        out += [words(text[pos:m.start()]), tag(m.group(0))]
+        pos = m.end()
+    out.append(text[pos:])
+    return re.sub(r'[ \t]*\x00</select>\n?', '', ''.join(out))
+
+
 def main():
+    lang = None
+    if '--lang' in sys.argv:
+        lang = sys.argv[sys.argv.index('--lang') + 1]
+    targets, d, old = TARGETS, {}, []
+    if lang:
+        path = os.path.join(APP, 'www', 'lang-%s.js' % lang)
+        if lang != 'en':
+            if not os.path.isfile(path):
+                sys.exit('no translation file www/lang-%s.js' % lang)
+            src = open(path, encoding='utf-8').read()
+            d = json.loads(src[src.index('WRT_LANG(') + 9:src.rindex(')')])
+        old = [f for f in WWW if f.startswith('lang-')]
+        targets = [t for t in TARGETS if not t[1].startswith('www/lang-')]
+    out_path = os.path.join(APP, 'dist', 'install-%s.sh' % lang if lang else 'install.sh')
     parts, meta, total = [], [], 0
-    for key, src, dest, mode in TARGETS:
+    for key, src, dest, mode in targets:
         data = open(os.path.join(APP, src), 'rb').read().replace(b'\r\n', b'\n')
+        if lang and src.startswith('www/'):
+            data = bake(src[4:], data.decode('utf-8'), lang, d).encode('utf-8')
         if not data.endswith(b'\n'):
             data += b'\n'
         total += len(data)
@@ -159,13 +229,14 @@ def main():
         meta += ['SUM_%s=%s' % (key, hashlib.sha256(data).hexdigest()), "DST_%s='%s'" % (key, dest), 'MODE_%s=%s' % (key, mode)]
         parts.append("emit_%s() {\ncat <<'%s'\n%s%s\n}\n" % (key, mark, text, mark))
     need = total // 1024 + 64
-    head = (HEAD.replace('@BUILT@', time.strftime('%d.%m.%Y %H:%M')).replace('@KEYS@', ' '.join(t[0] for t in TARGETS))
+    head = (HEAD.replace('@BUILT@', time.strftime('%d.%m.%Y %H:%M')).replace('@KEYS@', ' '.join(t[0] for t in targets))
             .replace('@META@', '\n'.join(meta)).replace('@NEED@', str(need)))
-    out = head + ''.join(parts) + TAIL.replace('@OLD@', '')
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, 'w', encoding='utf-8', newline='\n') as fh:
+    out = head + ''.join(parts) + TAIL.replace('@OLD@', ' '.join(old))
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    with open(out_path, 'w', encoding='utf-8', newline='\n') as fh:
         fh.write(out)
-    print('done: %s, %d KB, files inside: %d' % (OUT, len(out.encode('utf-8')) // 1024, len(TARGETS)))
+    print('done: %s, %d KB, files inside: %d, panel size %d KB%s' % (
+        out_path, len(out.encode('utf-8')) // 1024, len(targets), (total + 1023) // 1024, ', language: ' + lang if lang else ''))
 
 
 if __name__ == '__main__':

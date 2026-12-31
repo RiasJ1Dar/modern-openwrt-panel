@@ -877,5 +877,6 @@ WRT_LANG({
 "Language": "Мова",
 "root": "root",
 "DNS": "DNS",
-"Wi-Fi": "Wi-Fi"
+"Wi-Fi": "Wi-Fi",
+"The panel needs JavaScript.": "Панелі потрібен JavaScript."
 });
