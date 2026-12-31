@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="uk">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="dark light">
-<title>Налаштування роутера</title>
+<title>Router settings</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="panel.css">
 <link rel="stylesheet" href="admin.css">
@@ -18,13 +18,14 @@
 <main id="login" class="login" hidden>
   <form id="login-form" class="card login-card" novalidate>
     <svg class="logo" aria-hidden="true"><use href="#i-router"/></svg>
-    <h1>Налаштування роутера</h1>
-    <label for="user">Користувач</label>
+    <h1>Router settings</h1>
+    <label for="user">User</label>
     <input id="user" name="username" type="text" value="root" autocomplete="username" spellcheck="false">
-    <label for="pw">Пароль</label>
+    <label for="pw">Password</label>
     <input id="pw" name="password" type="password" autocomplete="current-password" aria-describedby="login-err">
     <p id="login-err" class="err" role="alert"></p>
-    <button id="login-btn" class="btn primary" type="submit">Увійти</button>
+    <button id="login-btn" class="btn primary" type="submit">Log in</button>
+    <select class="lang" aria-label="Language"></select>
   </form>
 </main>
 
@@ -33,19 +34,20 @@
     <div class="brand">
       <svg class="logo" aria-hidden="true"><use href="#i-router"/></svg>
       <div>
-        <h1 id="host">Роутер</h1>
+        <h1 id="host">Router</h1>
         <p id="model" class="muted small"></p>
       </div>
     </div>
     <div class="actions">
-      <a class="btn" href="index.html">Огляд</a>
-      <button id="logout" class="btn" type="button">Вийти</button>
+      <a class="btn" href="index.html">Overview</a>
+      <select class="lang" aria-label="Language"></select>
+      <button id="logout" class="btn" type="button">Log out</button>
     </div>
   </header>
   <div class="shell">
     <details id="navbox" class="navbox" open>
-      <summary class="btn">Меню</summary>
-      <nav id="nav" class="nav" aria-label="Розділи"></nav>
+      <summary class="btn">Menu</summary>
+      <nav id="nav" class="nav" aria-label="Sections"></nav>
     </details>
     <main id="view" class="view"></main>
   </div>
@@ -54,11 +56,7 @@
 <div id="toasts" class="toasts"></div>
 <dialog id="dlg" class="dlg"></dialog>
 <dialog id="busy" class="dlg busy"></dialog>
-<noscript><p class="card">Панелі потрібен JavaScript.</p></noscript>
-<script src="core.js"></script>
-<script src="pages-net.js"></script>
-<script src="pages-status.js"></script>
-<script src="pages-sys.js"></script>
-<script src="start.js"></script>
+<noscript><p class="card">The panel needs JavaScript.</p></noscript>
+<script src="i18n.js" data-app="core.js pages-net.js pages-status.js pages-sys.js start.js"></script>
 </body>
 </html>

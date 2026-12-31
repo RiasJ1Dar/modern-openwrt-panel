@@ -5,8 +5,8 @@
 (function () {
   var UBUS = '/ubus', ZERO = '00000000000000000000000000000000', KEY = 'panel.sid';
   var ROLLBACK = 60, HOLD = 3000;
-  var ERR = { 1: 'невідома команда', 2: 'хибні параметри', 3: 'роутер не знає такої дії', 4: 'не знайдено', 5: 'немає даних',
-    6: 'немає дозволу', 7: 'роутер не встиг відповісти', 8: 'не підтримується', 9: 'невідома помилка', 10: 'немає зв\u2019язку' };
+  var ERR = { 1: T('unknown command'), 2: T('invalid parameters'), 3: T('the router does not know this action'), 4: T('not found'), 5: T('no data'),
+    6: T('permission denied'), 7: T('the router did not answer in time'), 8: T('not supported'), 9: T('unknown error'), 10: T('no connection') };
   var P = window.P = { sid: null, feat: { objs: {}, configs: [], board: {} }, pages: {}, order: [] };
   var $ = function (id) { return document.getElementById(id); };
 
@@ -51,7 +51,7 @@
       function close(v) { if (done) return; done = true; d.close(); res(v); }
       clear(d);
       add(d, [h('h2', { text: title }), typeof body === 'string' ? h('p', { text: body }) : body,
-        h('div', 'row end', (buttons || [['Гаразд', true, 'primary']]).map(function (b) {
+        h('div', 'row end', (buttons || [[T('OK'), true, 'primary']]).map(function (b) {
           return btn(b[0], function () { close(typeof b[1] === 'function' ? b[1]() : b[1]); }, b[2]);
         }))]);
       d.oncancel = function (ev) { ev.preventDefault(); close(null); };
@@ -60,11 +60,11 @@
   }
   P.dialog = dialog;
   P.confirm = function (title, text, okLabel, danger) {
-    return dialog(title, text, [['Скасувати', false], [okLabel || 'Так', true, danger ? 'danger' : 'primary']]);
+    return dialog(title, text, [[T('Cancel'), false], [okLabel || T('Yes'), true, danger ? 'danger' : 'primary']]);
   };
   P.prompt = function (title, label, check, init) {
     var inp = h('input', { type: 'text', value: init || '', 'aria-label': label }), err = h('p', 'err');
-    return dialog(title, h('div', 'stack', h('label', { text: label }), inp, err), [['Скасувати', null], ['Далі', function () { return inp.value.trim(); }, 'primary']])
+    return dialog(title, h('div', 'stack', h('label', { text: label }), inp, err), [[T('Cancel'), null], [T('Next'), function () { return inp.value.trim(); }, 'primary']])
       .then(function (v) {
         if (v == null) return null;
         var m = check ? check(v) : null;
@@ -85,8 +85,8 @@
   function post(body, timeout) {
     var ac = new AbortController(), tm = setTimeout(function () { ac.abort(); }, timeout || 35000);
     return fetch(UBUS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store', signal: ac.signal })
-      .then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error('Роутер відповів помилкою ' + r.status); return r.json(); },
-        function () { clearTimeout(tm); throw new Error('Роутер не відповідає'); });
+      .then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error(T('The router returned error ') + r.status); return r.json(); },
+        function () { clearTimeout(tm); throw new Error(T('The router is not responding')); });
   }
   // calls: [[об'єкт, метод, параметри]] -> [{ok, code, data}]
   function rpc(calls, timeout, sid) {
@@ -100,7 +100,7 @@
         else if (x.result) { o.code = x.result[0]; o.ok = o.code === 0; o.data = x.result[1] || {}; }
       });
       if (denied && denied === calls.length && P.sid && !sid) return alive().then(function (yes) {
-        if (!yes) { logout('Сеанс завершився. Увійдіть знову.'); var e = new Error('Сеанс завершився'); e.auth = true; throw e; }
+        if (!yes) { logout(T('Session expired. Please log in again.')); var e = new Error(T('Session expired')); e.auth = true; throw e; }
         return out;
       });
       return out;
@@ -112,7 +112,7 @@
   }
   function call(obj, method, args, timeout) {
     return rpc([[obj, method, args]], timeout).then(function (r) {
-      if (!r[0].ok) { var e = new Error(obj + ' ' + method + ': ' + (ERR[r[0].code] || 'помилка ' + r[0].code)); e.code = r[0].code; throw e; }
+      if (!r[0].ok) { var e = new Error(obj + ' ' + method + ': ' + (ERR[r[0].code] || T('error ') + r[0].code)); e.code = r[0].code; throw e; }
       return r[0].data;
     });
   }
@@ -131,8 +131,8 @@
   var JOB = '/usr/libexec/wrt-panel-job';
   P.job = function (action, arg, onlog) {
     return P.exec(JOB, arg ? [action, arg] : [action]).then(function (r) {
-      if (r.code === 4) throw new Error('Роутер ще виконує попередню дію з пакетами. Зачекайте.');
-      if (r.code) throw new Error('Роутер не почав дію: ' + (r.out || r.err || r.code).trim());
+      if (r.code === 4) throw new Error(T('The router is still running the previous package action. Please wait.'));
+      if (r.code) throw new Error(T('The router did not start the action: ') + (r.out || r.err || r.code).trim());
       var until = Date.now() + 10 * 60000;
       return new Promise(function (res, rej) {
         (function poll() {
@@ -140,7 +140,7 @@
             var log = (x[0].ok && x[0].data.data) || '';
             if (onlog) onlog(log);
             if (x[1].ok) return res({ code: parseInt(x[1].data.data, 10) || 0, out: log });
-            if (Date.now() > until) return rej(new Error('Дія триває надто довго. Перевірте журнал системи.'));
+            if (Date.now() > until) return rej(new Error(T('The action is taking too long. Check the system log.')));
             setTimeout(poll, 1500);
           }, function () { setTimeout(poll, 3000); });
         })();
@@ -155,16 +155,16 @@
       if (onprog) x.upload.onprogress = function (e) { if (e.lengthComputable) onprog(e.loaded / e.total); };
       x.onload = function () {
         var j = null; try { j = JSON.parse(x.responseText); } catch (e) {}
-        if (x.status === 200 && j && !j.failure) res(j); else rej(new Error('Не вдалося передати файл' + (j && j.message ? ': ' + j.message : '')));
+        if (x.status === 200 && j && !j.failure) res(j); else rej(new Error(T('File upload failed') + (j && j.message ? ': ' + j.message : '')));
       };
-      x.onerror = function () { rej(new Error('Зв\u2019язок обірвався під час передавання файла')); };
+      x.onerror = function () { rej(new Error(T('Connection lost during file upload'))); };
       x.send(fd);
     });
   };
   P.download = function (url, fields, name) {
     var body = Object.keys(fields).map(function (k) { return k + '=' + encodeURIComponent(fields[k]); }).join('&');
     return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body, cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error('Роутер відмовив: ' + r.status); return r.blob(); })
+      .then(function (r) { if (!r.ok) throw new Error(T('The router refused: ') + r.status); return r.blob(); })
       .then(function (b) {
         var a = h('a', { href: URL.createObjectURL(b), download: name });
         document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
@@ -177,25 +177,25 @@
   function int(s, a, b) { return /^\d+$/.test(s) && +s >= a && +s <= b; }
   function port(s) { return int(s, 1, 65535); }
   var V = P.V = {
-    ip4: function (s) { return ip4(s) ? null : 'потрібна адреса IPv4, наприклад 192.168.1.1'; },
-    ip6: function (s) { return ip6(s) ? null : 'потрібна адреса IPv6'; },
-    ip: function (s) { return ip4(s) || ip6(s) ? null : 'потрібна IP-адреса'; },
+    ip4: function (s) { return ip4(s) ? null : T('IPv4 address required, e.g. 192.168.1.1'); },
+    ip6: function (s) { return ip6(s) ? null : T('IPv6 address required'); },
+    ip: function (s) { return ip4(s) || ip6(s) ? null : T('IP address required'); },
     cidr: function (s) {
       var p = s.split('/');
-      if (p.length > 2 || !(ip4(p[0]) || ip6(p[0]))) return 'потрібна адреса або мережа, наприклад 192.168.1.0/24';
-      return p.length === 1 || int(p[1], 0, ip4(p[0]) ? 32 : 128) || (ip4(p[0]) && ip4(p[1])) ? null : 'хибна маска після «/»';
+      if (p.length > 2 || !(ip4(p[0]) || ip6(p[0]))) return T('address or network required, e.g. 192.168.1.0/24');
+      return p.length === 1 || int(p[1], 0, ip4(p[0]) ? 32 : 128) || (ip4(p[0]) && ip4(p[1])) ? null : T('invalid mask after "/"');
     },
     neg: function (f) { return function (s) { return f(s.replace(/^!\s*/, '')); }; },
-    mac: function (s) { return /^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/.test(s) ? null : 'потрібна MAC-адреса, наприклад 00:11:22:33:44:55'; },
-    port: function (s) { return port(s) ? null : 'потрібен порт від 1 до 65535'; },
+    mac: function (s) { return /^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/.test(s) ? null : T('MAC address required, e.g. 00:11:22:33:44:55'); },
+    port: function (s) { return port(s) ? null : T('port from 1 to 65535 required'); },
     ports: function (s) {
-      return s.split(/\s+/).every(function (x) { var p = x.split(/[-:]/); return p.length <= 2 && p.every(port); }) ? null : 'потрібен порт або проміжок, наприклад 80 чи 1000-2000';
+      return s.split(/\s+/).every(function (x) { var p = x.split(/[-:]/); return p.length <= 2 && p.every(port); }) ? null : T('port or range required, e.g. 80 or 1000-2000');
     },
-    uint: function (s) { return /^\d+$/.test(s) ? null : 'потрібне ціле число'; },
-    range: function (a, b) { return function (s) { return int(s, a, b) ? null : 'потрібне число від ' + a + ' до ' + b; }; },
-    host: function (s) { return /^[a-zA-Z0-9]([a-zA-Z0-9_.-]{0,251}[a-zA-Z0-9])?$/.test(s) ? null : 'лише латинські літери, цифри, крапка й дефіс'; },
-    name: function (s) { return /^[a-zA-Z0-9_]+$/.test(s) ? null : 'лише латинські літери, цифри й підкреслення'; },
-    wpa: function (s) { return s.length >= 8 && s.length <= 63 || /^[0-9a-fA-F]{64}$/.test(s) ? null : 'пароль Wi-Fi: від 8 до 63 символів'; }
+    uint: function (s) { return /^\d+$/.test(s) ? null : T('whole number required'); },
+    range: function (a, b) { return function (s) { return int(s, a, b) ? null : T('number required, from ') + a + T(' to ') + b; }; },
+    host: function (s) { return /^[a-zA-Z0-9]([a-zA-Z0-9_.-]{0,251}[a-zA-Z0-9])?$/.test(s) ? null : T('only Latin letters, digits, dot and hyphen'); },
+    name: function (s) { return /^[a-zA-Z0-9_]+$/.test(s) ? null : T('only Latin letters, digits and underscore'); },
+    wpa: function (s) { return s.length >= 8 && s.length <= 63 || /^[0-9a-fA-F]{64}$/.test(s) ? null : T('Wi-Fi password: 8 to 63 characters'); }
   };
 
   // ---------- UCI ----------
@@ -222,32 +222,32 @@
   // opts.unsafe: без автовідкоту (потрібно, коли міняється адреса самого роутера).
   P.apply = function (calls, opts) {
     opts = opts || {};
-    if (!calls.length) { toast('Змін немає'); return Promise.resolve(false); }
+    if (!calls.length) { toast(T('No changes')); return Promise.resolve(false); }
     var configs = {}; calls.forEach(function (c) { if (c[0] === 'uci' && c[2] && c[2].config) configs[c[2].config] = 1; });
     function revert() { return rpc(Object.keys(configs).map(function (c) { return ['uci', 'revert', { config: c }]; })).catch(function () {}); }
-    busy('Записую зміни…');
+    busy(T('Saving changes…'));
     return uci.clean().then(function () { return rpc(calls); }).then(function (r) {
       var bad = r.filter(function (x) { return !x.ok; })[0];
-      if (bad) return revert().then(function () { throw new Error('Роутер не прийняв зміни: ' + (ERR[bad.code] || bad.code) + '. Нічого не змінено.'); });
+      if (bad) return revert().then(function () { throw new Error(T('The router rejected the changes: ') + (ERR[bad.code] || bad.code) + T('. Nothing was changed.')); });
       return call('uci', 'apply', opts.unsafe ? { rollback: false } : { rollback: true, timeout: ROLLBACK }).catch(function (e) {
-        if (e.code === 5) return revert().then(function () { throw new Error('Змін немає'); });
+        if (e.code === 5) return revert().then(function () { throw new Error(T('No changes')); });
         return revert().then(function () { throw e; });
       });
     }).then(function () {
-      if (opts.unsafe) { busy(null); toast('Застосовано без перевірки зв\u2019язку'); return true; }
-      busy('Застосовую й перевіряю зв\u2019язок з роутером…');
+      if (opts.unsafe) { busy(null); toast(T('Applied without connection check')); return true; }
+      busy(T('Applying and checking the connection to the router…'));
       var until = Date.now() + (ROLLBACK - 8) * 1000;
       return new Promise(function (res) { setTimeout(res, HOLD); }).then(function tryConfirm() {
         return rpc([['uci', 'confirm', {}]], 4000).then(function (r) { return r[0].ok || r[0].code === 5; }, function () { return false; }).then(function (ok) {
-          if (ok) { busy(null); toast('Застосовано'); return true; }
+          if (ok) { busy(null); toast(T('Applied')); return true; }
           if (Date.now() > until) {
             busy(null);
-            return dialog('Зміни не застосовано', 'Після зміни панель не змогла зв\u2019язатися з роутером, тому він сам повертає попередні налаштування. Зачекайте хвилину й оновіть сторінку.').then(function () { return false; });
+            return dialog(T('Changes not applied'), T('After the change the panel could not reach the router, so the router is restoring the previous settings by itself. Wait a minute and reload the page.')).then(function () { return false; });
           }
           return new Promise(function (res) { setTimeout(res, 2000); }).then(tryConfirm);
         });
       });
-    }).catch(function (e) { busy(null); if (e.message === 'Змін немає') { toast('Змін немає'); return false; } P.fail(e); return false; });
+    }).catch(function (e) { busy(null); if (e.message === T('No changes')) { toast(T('No changes')); return false; } P.fail(e); return false; });
   };
 
   // ---------- форми ----------
@@ -263,11 +263,11 @@
     function row(v) {
       var inp = h('input', { type: 'text', value: v || '', placeholder: f.ph, 'aria-label': f.l, oninput: onchange });
       var r = h('div', 'row', inp, btn('×', function () { r.remove(); onchange(); }, 'icon'));
-      r.lastChild.setAttribute('aria-label', 'Прибрати');
+      r.lastChild.setAttribute('aria-label', T('Remove'));
       rows.appendChild(r); return inp;
     }
     (Array.isArray(values) ? values : isEmpty(values) ? [] : String(values).split(/\s+/)).forEach(row);
-    add(box, [rows, btn('+ додати', function () { row('').focus(); }, 'small')]);
+    add(box, [rows, btn(T('+ add'), function () { row('').focus(); }, 'small')]);
     box.get = function () { return Array.prototype.map.call(rows.querySelectorAll('input'), function (i) { return i.value.trim(); }).filter(Boolean); };
     return box;
   }
@@ -283,7 +283,7 @@
       inp = h('select', { id: id, onchange: onchange });
       var seen = false, val = eff == null ? '' : String(eff);
       (opts || []).forEach(function (o) { if (String(o[0]) === val) seen = true; inp.appendChild(h('option', { value: o[0], text: o[1] == null ? o[0] : o[1] })); });
-      if (!seen) inp.appendChild(h('option', { value: val, text: val === '' ? '(не задано)' : val }));
+      if (!seen) inp.appendChild(h('option', { value: val, text: val === '' ? T('(not set)') : val }));
       inp.value = val;
       get = function () { return inp.value === (f.def == null ? '' : String(f.def)) && isEmpty(cur) ? cur : inp.value; };
     } else if (f.t === 'list') {
@@ -298,14 +298,14 @@
       get = function () { return inp.value.trim(); };
     }
     var err = h('p', 'err'), node;
-    var extra = f.t === 'pass' ? btn('показати', function () { inp.type = inp.type === 'password' ? 'text' : 'password'; this.textContent = inp.type === 'password' ? 'показати' : 'сховати'; }, 'small') : null;
+    var extra = f.t === 'pass' ? btn(T('show'), function () { inp.type = inp.type === 'password' ? 'text' : 'password'; this.textContent = inp.type === 'password' ? T('show') : T('hide'); }, 'small') : null;
     if (f.t === 'bool') node = h('div', 'fld chk', h('label', { 'for': id }, inp, h('span', { text: f.l })), f.hint && h('p', { cls: 'muted small', text: f.hint }), err);
     else node = h('div', 'fld', h('label', { 'for': f.t === 'list' ? null : id, text: f.l }), extra ? h('div', 'row', inp, extra) : inp, f.hint && h('p', { cls: 'muted small', text: f.hint }), err);
     return { f: f, node: node, get: get, check: function () {
       if (node.hidden) return true;
       var v = get(), m = null, vals = Array.isArray(v) ? v : isEmpty(v) ? [] : [String(v)];
-      if (f.req && !vals.length) m = 'обов\u2019язкове поле';
-      else if (f.t === 'num' && vals.length && !/^-?\d+$/.test(vals[0])) m = 'потрібне число';
+      if (f.req && !vals.length) m = T('required field');
+      else if (f.t === 'num' && vals.length && !/^-?\d+$/.test(vals[0])) m = T('number required');
       else if (f.v && f.t !== 'bool') vals.some(function (x) { m = f.v(x); return m; });
       err.textContent = m || ''; return !m;
     } };
@@ -325,18 +325,18 @@
     var others = h('div', 'grid'), oth = [];
     function other(k, v) {
       var x = field({ o: k, l: k, t: Array.isArray(v) ? 'list' : 'text' }, (function () { var o = {}; o[k] = v; return o; })(), refresh);
-      var del = btn('×', function () { x.gone = true; x.node.remove(); refresh(); }, 'icon'); del.setAttribute('aria-label', 'Вилучити параметр ' + k);
+      var del = btn('×', function () { x.gone = true; x.node.remove(); refresh(); }, 'icon'); del.setAttribute('aria-label', T('Delete option ') + k);
       x.node.appendChild(del); x.node.classList.add('oth'); oth.push(x); others.appendChild(x.node);
     }
     Object.keys(sec).forEach(function (k) { if (k.charAt(0) !== '.' && !known[k]) other(k, sec[k]); });
-    var more = h('details', 'more', h('summary', { text: 'Інші параметри' + (oth.length ? ' (' + oth.length + ')' : '') }), others,
-      h('div', 'row', btn('+ параметр', function () {
-        P.prompt('Новий параметр', 'Назва параметра (як у файлі налаштувань)', V.name).then(function (k) {
-          if (!k) return; if (known[k] || oth.some(function (x) { return x.f.o === k && !x.gone; })) return toast('Такий параметр уже є', 'bad');
+    var more = h('details', 'more', h('summary', { text: T('Other options') + (oth.length ? ' (' + oth.length + ')' : '') }), others,
+      h('div', 'row', btn(T('+ option'), function () {
+        P.prompt(T('New option'), T('Option name (as in the config file)'), V.name).then(function (k) {
+          if (!k) return; if (known[k] || oth.some(function (x) { return x.f.o === k && !x.gone; })) return toast(T('This option already exists'), 'bad');
           other(k, ''); refresh();
         });
-      }, 'small'), btn('+ список', function () {
-        P.prompt('Новий список', 'Назва параметра-списку', V.name).then(function (k) { if (k) { other(k, []); refresh(); } });
+      }, 'small'), btn(T('+ list'), function () {
+        P.prompt(T('New list'), T('List option name'), V.name).then(function (k) { if (k) { other(k, []); refresh(); } });
       }, 'small')));
     if (spec.raw) more.open = true;
     var box = { sec: sec, node: null, removed: false,
@@ -369,7 +369,7 @@
       spec.note && h('span', { cls: 'muted small', text: ' ' + (spec.note(sec) || '') }));
     var tools = h('div', 'row end');
     if (spec.sort) add(tools, [btn('↑', function () { ctx.move(box, -1); }, 'icon'), btn('↓', function () { ctx.move(box, 1); }, 'icon')]);
-    if (spec.remove) tools.appendChild(btn('Вилучити', function () { ctx.remove(box); }, 'small danger'));
+    if (spec.remove) tools.appendChild(btn(T('Delete'), function () { ctx.remove(box); }, 'small danger'));
     box.node = h('details', { cls: 'sec', open: spec.open || isNew || spec.single }, head, body, more, tools.childNodes.length ? tools : null);
     deps();
     return box;
@@ -382,7 +382,7 @@
       var boxes = [], gone = [], order0, list = h('div', 'stack'), dirtyOrder = false;
       var ctx = { changed: function () { if (changed) changed(); },
         remove: function (b) {
-          P.confirm('Вилучити?', 'Розділ «' + (b.node.querySelector('.sec-t').textContent) + '» буде вилучено після застосування.', 'Вилучити', true).then(function (y) {
+          P.confirm(T('Delete?'), T('Section "') + (b.node.querySelector('.sec-t').textContent) + T('" will be deleted after applying.'), T('Delete'), true).then(function (y) {
             if (!y) return; b.node.remove(); boxes.splice(boxes.indexOf(b), 1); if (!b.sec['.new']) gone.push(b.sec['.name']); if (changed) changed();
           });
         },
@@ -395,16 +395,16 @@
         var b = sectionBox(spec, s, ctx); boxes.push(b); list.appendChild(b.node);
       });
       order0 = boxes.map(function (b) { return b.sec['.name']; });
-      var head = h('div', 'row between', h('h2', { text: spec.title || spec.type }), spec.add && btn('+ ' + (spec.addLabel || 'додати'), function () {
+      var head = h('div', 'row between', h('h2', { text: spec.title || spec.type }), spec.add && btn('+ ' + (spec.addLabel || T('add')), function () {
         var go = function (name) {
           var s = { '.type': spec.type, '.new': true, '.anonymous': !name, '.name': name || '' }, fr = typeof spec.fresh === 'function' ? spec.fresh() : spec.fresh || {};
           Object.keys(fr).forEach(function (k) { s[k] = fr[k]; });
           var b = sectionBox(spec, s, ctx); boxes.push(b); list.appendChild(b.node); b.node.scrollIntoView({ block: 'nearest' }); if (changed) changed();
         };
         if (!spec.named) return go('');
-        P.prompt('Новий розділ', spec.nameLabel || 'Назва (латинкою, без пробілів)', function (v) {
+        P.prompt(T('New section'), spec.nameLabel || T('Name (Latin letters, no spaces)'), function (v) {
           if (!v && spec.named === 'opt') return null;
-          return V.name(v) || (all.concat(boxes.map(function (b) { return b.sec; })).some(function (s) { return s['.name'] === v; }) ? 'така назва вже є' : null);
+          return V.name(v) || (all.concat(boxes.map(function (b) { return b.sec; })).some(function (s) { return s['.name'] === v; }) ? T('this name already exists') : null);
         }).then(function (n) { if (n || (n === '' && spec.named === 'opt')) go(n); });
       }, 'small'));
       if (spec.hint) head = h('div', 'stack', head, h('p', { cls: 'muted small', text: spec.hint }));
@@ -439,23 +439,23 @@
         var byCfg = {}; configs.forEach(function (c, i) { byCfg[c] = data[i]; });
         return Promise.resolve(opts.prepare ? opts.prepare(byCfg) : null).then(function (prep) {
           var list = typeof schemas === 'function' ? schemas(byCfg, prep) : schemas, dirty = false;
-          var saveBtn = btn('Зберегти й застосувати', function () { save(false); }, 'primary'), state = h('span', { cls: 'muted small', text: 'змін немає' });
-          function changed() { dirty = true; state.textContent = 'є незбережені зміни'; state.className = 'warn small'; }
+          var saveBtn = btn(T('Save & apply'), function () { save(false); }, 'primary'), state = h('span', { cls: 'muted small', text: T('no changes') });
+          function changed() { dirty = true; state.textContent = T('unsaved changes'); state.className = 'warn small'; }
           var forms = list.map(function (s) { return P.form(s, byCfg[s.config] || [], changed); });
           function save(unsafe) {
             if (!forms.map(function (f) { return f.check(); }).every(Boolean)) {
               var bad = view.querySelector('.err:not(:empty)'); if (bad) { var d = bad.closest('details'); while (d) { d.open = true; d = d.parentElement.closest('details'); } bad.scrollIntoView({ block: 'center' }); }
-              return toast('Виправте позначені поля', 'bad');
+              return toast(T('Fix the highlighted fields'), 'bad');
             }
             var calls = forms.reduce(function (a, f) { return a.concat(f.calls()); }, []);
             P.apply(calls, { unsafe: unsafe }).then(function (ok) { if (ok) { if (opts.after) opts.after(calls); draw(); } });
           }
           clear(view);
           add(view, [opts.intro && h('p', { cls: 'muted', text: opts.intro }), opts.extra && opts.extra(byCfg, prep), forms.map(function (f) { return f.node; }),
-            h('div', 'savebar', saveBtn, btn('Скинути зміни', function () { draw(); }), state,
-              h('details', 'more', h('summary', { text: 'Інше' }), h('p', { cls: 'muted small', text: 'Без перевірки зв\u2019язку роутер не поверне старі налаштування сам. Потрібно лише тоді, коли міняєте адресу самого роутера.' }),
-                btn('Застосувати без перевірки', function () {
-                  P.confirm('Без автовідкоту?', 'Якщо налаштування виявляться хибними, роутер сам їх не поверне.', 'Застосувати', true).then(function (y) { if (y) save(true); });
+            h('div', 'savebar', saveBtn, btn(T('Discard changes'), function () { draw(); }), state,
+              h('details', 'more', h('summary', { text: T('More') }), h('p', { cls: 'muted small', text: T('Without the connection check the router will not restore the old settings by itself. Needed only when you change the address of the router itself.') }),
+                btn(T('Apply without check'), function () {
+                  P.confirm(T('No auto-rollback?'), T('If the settings turn out to be wrong, the router will not revert them by itself.'), T('Apply'), true).then(function (y) { if (y) save(true); });
                 }, 'small danger')))]);
           P.leave = function () { return dirty; };
         });
@@ -466,7 +466,7 @@
 
   // ---------- таблиця ----------
   P.table = function (cols, rows, empty) {
-    if (!rows.length) return h('p', { cls: 'muted', text: empty || 'Порожньо' });
+    if (!rows.length) return h('p', { cls: 'muted', text: empty || T('Empty') });
     var t = h('table', null, h('thead', null, h('tr', null, cols.map(function (c) { return h('th', { scope: 'col', text: c }); }))),
       h('tbody', null, rows.map(function (r) { return h('tr', null, r.map(function (c, i) { var td = h('td', { 'data-l': cols[i] }); add(td, c == null ? '—' : c); return td; })); })));
     return h('div', 'tbl', t);
@@ -481,13 +481,13 @@
   };
   P.bytes = function (n) {
     if (!(n >= 0)) return '—';
-    if (n < 1024) return n + ' Б'; if (n < 1048576) return (n / 1024).toFixed(0) + ' КБ';
-    if (n < 1073741824) return (n / 1048576).toFixed(1) + ' МБ'; return (n / 1073741824).toFixed(2) + ' ГБ';
+    if (n < 1024) return n + T(' B'); if (n < 1048576) return (n / 1024).toFixed(0) + T(' KB');
+    if (n < 1073741824) return (n / 1048576).toFixed(1) + T(' MB'); return (n / 1073741824).toFixed(2) + T(' GB');
   };
   P.dur = function (s) {
     if (!(s >= 0)) return '—';
     var d = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-    return d ? d + ' д ' + hh + ' год' : hh ? hh + ' год ' + m + ' хв' : m ? m + ' хв' : Math.floor(s) + ' с';
+    return d ? d + T(' d ') + hh + T(' h') : hh ? hh + T(' h ') + m + T(' min') : m ? m + T(' min') : Math.floor(s) + T(' s');
   };
 
   // ---------- сторінки й меню ----------
@@ -496,24 +496,24 @@
   P.gen = 0;
   function nav() {
     var n = clear($('nav')), groups = {}, cur = location.hash.slice(2).split('?')[0] || P.order[0];
-    n.appendChild(h('a', { cls: 'nav-a', href: 'index.html', text: 'Огляд' }));
+    n.appendChild(h('a', { cls: 'nav-a', href: 'index.html', text: T('Overview') }));
     P.order.forEach(function (p) {
       var d = P.pages[p]; if (d.need && !d.need(P.feat)) return;
       var g = groups[d.group]; if (!g) { g = groups[d.group] = h('div', 'nav-g', h('p', { cls: 'nav-t', text: d.group })); n.appendChild(g); }
       g.appendChild(h('a', { cls: 'nav-a', href: '#/' + p, 'aria-current': p === cur ? 'page' : null, text: d.title }));
     });
-    if (P.feat.luci) n.appendChild(h('div', 'nav-g', h('p', { cls: 'nav-t', text: 'Запасний вхід' }), h('a', { cls: 'nav-a', href: '/cgi-bin/luci/', text: 'Стара панель LuCI' })));
+    if (P.feat.luci) n.appendChild(h('div', 'nav-g', h('p', { cls: 'nav-t', text: T('Fallback access') }), h('a', { cls: 'nav-a', href: '/cgi-bin/luci/', text: T('Old LuCI panel') })));
   }
   function route() {
     var path = location.hash.slice(2).split('?')[0] || P.order[0], d = P.pages[path], view = $('view');
-    if (P.leave && P.leave() && !window.confirm('Є незбережені зміни. Покинути сторінку?')) { history.replaceState(null, '', '#/' + P.cur); return; }
+    if (P.leave && P.leave() && !window.confirm(T('There are unsaved changes. Leave the page?'))) { history.replaceState(null, '', '#/' + P.cur); return; }
     P.leave = null; P.gen++; P.cur = path; nav(); $('navbox').open = window.innerWidth >= 900;
     clear(view);
-    if (!d || (d.need && !d.need(P.feat))) { add(view, h('p', { cls: 'muted', text: 'Такої сторінки на цьому роутері немає.' })); return; }
-    document.title = d.title + ' · ' + (P.feat.board.hostname || 'роутер');
+    if (!d || (d.need && !d.need(P.feat))) { add(view, h('p', { cls: 'muted', text: T('This page is not available on this router.') })); return; }
+    document.title = d.title + ' · ' + (P.feat.board.hostname || T('router'));
     var body = h('div', 'stack');
     add(view, [h('h1', { cls: 'page-t', text: d.title }), d.intro && h('p', { cls: 'muted', text: d.intro }), body]);
-    add(body, h('p', { cls: 'muted', text: 'Завантаження…' }));
+    add(body, h('p', { cls: 'muted', text: T('Loading…') }));
     Promise.resolve().then(function () { return d.render(body); }).catch(function (e) { if (!e.auth) { clear(body); add(body, h('p', { cls: 'err', text: e.message })); } });
     window.scrollTo(0, 0);
   }
@@ -536,13 +536,13 @@
       f.objs = (r[1] && r[1].result) || {}; f.cgi = r[2];
       f.acl = r[0][1].ok;
       f.wifi = f.configs.indexOf('wireless') >= 0; f.luci = f.configs.indexOf('luci') >= 0;
-      $('host').textContent = f.board.hostname || 'Роутер'; $('model').textContent = f.board.model || '';
+      $('host').textContent = f.board.hostname || T('Router'); $('model').textContent = f.board.model || '';
     });
   }
   function enter() {
     return detect().then(function () {
       $('login').hidden = true; $('app').hidden = false;
-      if (!P.feat.acl) add(clear($('view')), h('p', { cls: 'err', text: 'Роутер не дає панелі доступу до налаштувань. Встановіть файл дозволів панелі (див. README).' }));
+      if (!P.feat.acl) add(clear($('view')), h('p', { cls: 'err', text: T('The router does not give the panel access to settings. Install the panel ACL file (see README).') }));
       else route();
     });
   }
@@ -551,16 +551,16 @@
     var b = $('login-btn'), user = $('user').value.trim() || 'root';
     b.disabled = true; $('login-err').textContent = '';
     rpc([['session', 'login', { username: user, password: $('pw').value, timeout: 3600 }]], 15000, ZERO).then(function (r) {
-      if (!r[0].ok || !r[0].data.ubus_rpc_session) { $('login-err').textContent = 'Пароль не підійшов. Спробуйте ще раз.'; $('pw').select(); return; }
+      if (!r[0].ok || !r[0].data.ubus_rpc_session) { $('login-err').textContent = T('Wrong password. Try again.'); $('pw').select(); return; }
       P.sid = r[0].data.ubus_rpc_session; sessionStorage.setItem(KEY, P.sid); $('pw').value = '';
       return enter();
-    }).catch(function () { $('login-err').textContent = 'Роутер не відповідає. Перевірте з\u2019єднання.'; }).then(function () { b.disabled = false; });
+    }).catch(function () { $('login-err').textContent = T('The router is not responding. Check the connection.'); }).then(function () { b.disabled = false; });
   });
   $('logout').addEventListener('click', function () { if (P.sid) rpc([['session', 'destroy', {}]]).catch(function () {}); logout(''); });
 
   P.start = function () {
     P.sid = sessionStorage.getItem(KEY);
     if (!P.sid) return logout('');
-    alive().then(function (yes) { if (yes) return enter(); logout(''); }).catch(function () { logout('Роутер не відповідає. Перевірте з\u2019єднання.'); });
+    alive().then(function (yes) { if (yes) return enter(); logout(''); }).catch(function () { logout(T('The router is not responding. Check the connection.')); });
   };
 })();

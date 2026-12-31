@@ -125,3 +125,8 @@ td .sub { display: block; font: .75rem var(--mono); color: var(--muted); white-s
   .head input { max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* мова: перемикач і пауза, доки вантажиться файл перекладу */
+.i18n-wait body { visibility: hidden; }
+select.lang { width: auto; flex: none; min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: inherit; font: inherit; font-size: 14px; }
+.login-card select.lang { margin-top: 12px; align-self: center; }

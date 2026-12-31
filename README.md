@@ -1,107 +1,146 @@
-# wrt-panel
+# Modern OpenWrt Panel
 
-Легка вебпанель для роутерів на OpenWrt: огляд стану й усі налаштування на одній адресі. Написана як заміна LuCI для слабких роутерів: на самому роутері нічого не працює постійно, панель складається зі статичних файлів і розмовляє з уже наявними службами OpenWrt (`rpcd` через `/ubus`).
+A lightweight web interface for OpenWrt routers: a live status overview and every setting on one address. It is built as a replacement for LuCI on small routers. Nothing runs permanently on the router: the panel is about 240 KB of static files that talk to the services OpenWrt already has (`rpcd` over `/ubus`).
 
-Мова інтерфейсу: українська.
+Languages: English and Ukrainian, switchable in the header. Adding a language is one file.
 
-*English summary is at the end of this file.*
+*Українською: [нижче](#українською).*
 
-## Що вміє
+![Overview](docs/overview.jpg)
 
-| Розділ | Сторінки |
+![Settings](docs/settings.jpg)
+
+## Features
+
+| Section | Pages |
 |---|---|
-| Огляд | інтернет, швидкість, пам'ять, навантаження, пристрої в мережі, Wi-Fi |
-| Мережа | інтерфейси, мости й VLAN, Wi-Fi, DHCP і закріплені адреси, DNS, маршрути, UPnP, діагностика (ping, traceroute, DNS) |
-| Фаєрвол | зони, проброс портів, правила трафіку, NAT, набори адрес, вставки |
-| Стан | журнал системи й ядра, процеси, з'єднання, чинні правила nftables, графіки, ефір Wi-Fi |
-| Система | назва й час, пароль, SSH, вебдоступ, служби й автозапуск, планувальник, пакети, копія й відновлення, оновлення прошивки, скидання, диски, індикатори |
-| Усі налаштування | редактор будь-якого файла UCI: усі розділи й параметри як є |
+| Overview | internet, speed, memory, load, devices on the network, Wi-Fi |
+| Network | interfaces, bridges and VLANs, Wi-Fi, DHCP and static leases, DNS, routes, UPnP, diagnostics (ping, traceroute, DNS lookup) |
+| Firewall | zones, port forwards, traffic rules, NAT, IP sets, includes |
+| Status | system and kernel log, processes, connections, active nftables rules, charts, Wi-Fi scan |
+| System | name and time, password, SSH, web access, services and startup, scheduler, packages, backup and restore, firmware upgrade, reset, mounts, LEDs |
+| All settings | an editor for any UCI config file: every section and option as it is |
 
-Чого немає на зручній сторінці, є в «Усі налаштування» та в блоці «Інші параметри» кожного розділу: панель показує й дає змінити кожен параметр, навіть якщо не знає його.
+Anything without a dedicated form is still reachable: every section has an "Other options" block, and "All settings" edits any config file. The panel shows and lets you change every option, even ones it does not know.
 
-Панель сама перевіряє, що є на роутері, і показує лише наявне: без Wi-Fi не буде сторінок Wi-Fi, без `miniupnpd` не буде UPnP.
+The panel detects what the router has and shows only that: no Wi-Fi pages without Wi-Fi, no UPnP page without `miniupnpd`.
 
-## Безпека змін
+## Safety of changes
 
-- Кожна зміна налаштувань застосовується з автовідкотом, як у LuCI: якщо після зміни панель за хвилину не достукається до роутера, він сам поверне попередні налаштування.
-- Перед прошиванням роутер перевіряє, чи файл підходить для моделі; панель показує розмір і SHA-256.
-- Усе, що приходить з роутера чи з мережі (назви пристроїв, SSID, журнали), вставляється в сторінку лише як текст. Сторінки мають суворий `Content-Security-Policy`, зовнішніх бібліотек і шрифтів немає.
-- Вхід тим самим паролем, що й у LuCI та SSH (користувач `root`). Панель не зберігає пароль; ключ сеансу лежить у `sessionStorage` вкладки.
+- Every settings change is applied with automatic rollback, the same mechanism LuCI uses: if the panel cannot reach the router within a minute after the change, the router restores the previous settings by itself.
+- Before flashing, the router checks that the file fits the model; the panel shows its size and SHA-256.
+- Everything that comes from the router or the network (device names, SSIDs, logs) is inserted into the page as plain text only. Pages have a strict `Content-Security-Policy`; there are no external libraries or fonts.
+- You log in with the same password as LuCI and SSH (user `root`). The panel does not store the password; the session key lives in the tab's `sessionStorage`.
 
-## Що потрібно на роутері
+## Requirements
 
-OpenWrt 23.05 або новіший з пакетами `uhttpd`, `uhttpd-mod-ubus`, `rpcd`, `rpcd-mod-file`. Вони є в кожній збірці з LuCI.
+OpenWrt 23.05 or newer with `uhttpd`, `uhttpd-mod-ubus`, `rpcd`, `rpcd-mod-file`. Every image that ships LuCI has them.
 
-Необов'язкові, панель без них показує менше:
+Optional packages; without them the panel shows less:
 
-| Пакет | Що дає |
+| Package | What it adds |
 |---|---|
-| `rpcd-mod-iwinfo` | хто на Wi-Fi, сигнал, сканування ефіру |
-| `rpcd-mod-luci` | зміна пароля, перелік часових поясів, перелік з'єднань і процесів з відсотками |
-| `cgi-io` | завантаження копії налаштувань, відновлення, оновлення прошивки з файла |
+| `rpcd-mod-iwinfo` | who is on Wi-Fi, signal, Wi-Fi scan |
+| `rpcd-mod-luci` | password change, time zone list, connection and process lists with CPU share |
+| `cgi-io` | backup download, restore, firmware upgrade from a file |
 
-LuCI для роботи панелі не потрібна, але й не заважає: вони можуть стояти поруч.
+LuCI is not needed for the panel, and does not get in the way: both can be installed side by side.
 
-## Встановлення
+## Install
 
-На комп'ютері зібрати один сценарій з усіма файлами всередині (потрібен Python 3):
+On a computer, build one script with all files inside (needs Python 3):
 
     python tools/make-installer.py
 
-Перевірити роутер, нічого не змінюючи:
+Check the router without changing anything:
 
     ssh root@192.168.1.1 'ash -s -- check' < dist/install.sh
 
-Встановити:
+Install:
 
     ssh root@192.168.1.1 'ash -s -- install' < dist/install.sh
 
-Панель відкривається за адресою `http://<адреса роутера>/panel/`.
+The panel opens at `http://<router>/panel/`.
 
-Інші режими того самого сценарію:
+Other modes of the same script:
 
-| Режим | Що робить |
+| Mode | What it does |
 |---|---|
-| `check` | лише перевіряє, нічого не записує |
-| `install` | ставить або оновлює панель, звіряє контрольні суми кожного файла |
-| `start-on` | робить панель початковою сторінкою: `http://<адреса роутера>/` відкриває її; LuCI лишається за адресою `/cgi-bin/luci/` |
-| `start-off` | повертає початкову сторінку, як була |
-| `uninstall` | прибирає все, що поставив `install` |
+| `check` | only checks, writes nothing |
+| `install` | installs or updates the panel, verifies the checksum of every file |
+| `start-on` | makes the panel the start page: `http://<router>/` opens it; LuCI stays at `/cgi-bin/luci/` |
+| `start-off` | restores the previous start page |
+| `uninstall` | removes everything `install` has put on the router |
 
-Що саме з'являється на роутері:
+What appears on the router:
 
-| Шлях | Що це |
+| Path | What it is |
 |---|---|
-| `/www/panel/` | сторінки панелі, близько 200 КБ |
-| `/usr/share/rpcd/acl.d/wrt-panel.json` | дозволи: які службові виклики доступні панелі після входу |
-| `/usr/libexec/wrt-panel-job` | допоміжний сценарій: запускає встановлення й вилучення пакетів у фоні, бо `rpcd` обриває команди за 30 секунд |
-| рядки в `/etc/sysupgrade.conf` | щоб панель пережила оновлення прошивки |
+| `/www/panel/` | the panel pages, about 240 KB |
+| `/usr/share/rpcd/acl.d/wrt-panel.json` | ACL: which service calls the panel may use after login |
+| `/usr/libexec/wrt-panel-job` | helper that runs package installs and removals in the background, because `rpcd` cuts commands off after 30 seconds |
+| lines in `/etc/sysupgrade.conf` | so the panel survives a firmware upgrade |
 
-Після встановлення чи оновлення файла дозволів сценарій перезапускає `rpcd`; відкриті сеанси панелі й LuCI треба ввійти знову.
+After installing or updating the ACL file the script restarts `rpcd`; open panel and LuCI sessions have to log in again.
 
-## Як це влаштовано
+## Translating
 
-    www/index.html, panel.js, panel.css     огляд: лише читає стан, опитування ощадне до процесора роутера
-    www/admin.html, core.js, admin.css      основа налаштувань: вхід, меню, форми UCI, застосування з автовідкотом
-    www/pages-net.js                        мережа й фаєрвол
-    www/pages-status.js                     журнали, процеси, графіки
-    www/pages-sys.js                        система, пакети, копія, прошивка, редактор усіх налаштувань
-    acl/wrt-panel.json                      дозволи rpcd
-    libexec/wrt-panel-job                   фонові дії з пакетами
-    tools/make-installer.py                 збирає dist/install.sh
+Texts in the code are English: `T('Save & apply')`. A translation is one file, `www/lang-<code>.js`, with lines of the form `"English text": "translation"`.
 
-Сторінку налаштувань описує короткий перелік полів (назва параметра UCI, підпис, вид, перевірка). Форму, порівняння зі збереженим і виклики `uci set/add/delete/order` будує спільний код у `core.js`. Нова сторінка налаштувань це кілька десятків рядків опису.
+To add a language:
 
-## Обмеження
+1. Copy `www/lang-uk.js` to `www/lang-<code>.js`, for example `lang-de.js`.
+2. Translate the right-hand side of every line. Leave the left-hand side as it is. Keep leading and trailing spaces the same as on the left: some texts are pieces of a longer sentence.
+3. Add one line to the `LANGS` list at the top of `www/i18n.js`, for example `de: 'Deutsch'`.
+4. Run `python tools/check-lang.py`: it lists texts that are missing in a translation and entries that are no longer used.
 
-- Інтерфейс лише українською.
-- Перевірено на OpenWrt 25.12 (x86_64 у лабораторії). На інших версіях і пристроях можливі відмінності.
-- Сторінка «Комутатор» (swconfig) зі старих прошивок не перенесена; на пристроях з DSA порти й VLAN налаштовуються на сторінці «Інтерфейси».
+A text without a translation is simply shown in English. The panel picks the browser language on the first visit and remembers the choice made in the header.
 
-## English summary
+## How it is built
 
-wrt-panel is a lightweight web UI for OpenWrt routers: a status overview plus every setting LuCI offers, served as about 200 KB of static files. Nothing runs permanently on the router; the pages talk to the stock `rpcd` over `/ubus`. Settings are applied with the same rollback mechanism LuCI uses, so a change that cuts you off is reverted by the router itself. The interface language is Ukrainian.
+    www/index.html, panel.js, panel.css     overview: read-only, polling is gentle on the router CPU
+    www/admin.html, core.js, admin.css      settings core: login, menu, UCI forms, apply with rollback
+    www/pages-net.js                        network and firewall
+    www/pages-status.js                     logs, processes, charts
+    www/pages-sys.js                        system, packages, backup, firmware, all-settings editor
+    www/i18n.js, lang-*.js                  languages
+    acl/wrt-panel.json                      rpcd ACL
+    libexec/wrt-panel-job                   background package actions
+    tools/make-installer.py                 builds dist/install.sh
+    tools/check-lang.py                     checks translations
 
-Requirements: OpenWrt 23.05+ with `uhttpd`, `uhttpd-mod-ubus`, `rpcd`, `rpcd-mod-file`; optional `rpcd-mod-iwinfo`, `rpcd-mod-luci`, `cgi-io`.
+A settings page is a short list of fields (UCI option name, label, kind, validation). The form, the comparison with saved values and the `uci set/add/delete/order` calls are built by shared code in `core.js`, so a new settings page takes a few dozen lines.
 
-Install: run `python tools/make-installer.py`, then `ssh root@<router> 'ash -s -- install' < dist/install.sh`, and open `http://<router>/panel/`. Use `check` first for a read-only compatibility test, `start-on` to make the panel the router's start page, `uninstall` to remove everything.
+## Limitations
+
+- Tested on OpenWrt 25.12: x86_64 in a lab, and it runs on a MediaTek MT7621 router. Other versions and devices may differ.
+- The "Switch" page (swconfig) of old firmware is not ported; on DSA devices ports and VLANs are configured on the "Interfaces" page.
+- Comments in the source code are in Ukrainian.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
+
+---
+
+## Українською
+
+Легка вебпанель для роутерів на OpenWrt: огляд стану й усі налаштування на одній адресі. Написана як заміна LuCI для слабких роутерів. На самому роутері нічого не працює постійно: панель складається зі статичних файлів (близько 240 КБ) і розмовляє з уже наявними службами OpenWrt (`rpcd` через `/ubus`).
+
+Мови: англійська й українська, перемикач у шапці. Нова мова додається одним файлом.
+
+**Що вміє.** Огляд (інтернет, швидкість, пам'ять, пристрої, Wi-Fi), мережа (інтерфейси, мости й VLAN, Wi-Fi, DHCP, DNS, маршрути, UPnP, діагностика), фаєрвол (зони, проброс портів, правила, NAT, набори адрес), стан (журнали, процеси, з'єднання, правила nftables, графіки, ефір Wi-Fi), система (назва й час, пароль, SSH, служби, планувальник, пакети, копія й відновлення, прошивка, скидання, диски, індикатори) і редактор будь-якого файла налаштувань UCI.
+
+**Безпека змін.** Кожна зміна застосовується з автовідкотом, як у LuCI: якщо після зміни панель за хвилину не достукається до роутера, він сам поверне попередні налаштування. Перед прошиванням роутер перевіряє, чи файл підходить для моделі.
+
+**Що потрібно.** OpenWrt 23.05 або новіший з пакетами `uhttpd`, `uhttpd-mod-ubus`, `rpcd`, `rpcd-mod-file` (є в кожній збірці з LuCI). Необов'язкові: `rpcd-mod-iwinfo`, `rpcd-mod-luci`, `cgi-io`.
+
+**Встановлення.**
+
+    python tools/make-installer.py
+    ssh root@192.168.1.1 'ash -s -- check' < dist/install.sh
+    ssh root@192.168.1.1 'ash -s -- install' < dist/install.sh
+
+Панель відкривається за адресою `http://<адреса роутера>/panel/`. Режим `start-on` робить її початковою сторінкою роутера, `uninstall` прибирає все встановлене.
+
+**Переклад.** Скопіюйте `www/lang-uk.js` у `www/lang-<код>.js`, перекладіть праві частини рядків, допишіть мову в список `LANGS` на початку `www/i18n.js` і запустіть `python tools/check-lang.py`.

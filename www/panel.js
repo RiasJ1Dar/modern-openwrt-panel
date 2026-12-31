@@ -10,9 +10,9 @@
   var UBUS = '/ubus', ZERO = '00000000000000000000000000000000';
   var FAST = 3000, SLOW_EVERY = 5, RARE = 300000, TIMEOUT = 10000, HIST = 20, KEY = 'panel.sid';
   var $ = function (id) { return document.getElementById(id); };
-  var nf0 = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 0 });
-  var nf1 = new Intl.NumberFormat('uk-UA', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  var nf2 = new Intl.NumberFormat('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  var nf0 = new Intl.NumberFormat(I18N.lang, { maximumFractionDigits: 0 });
+  var nf1 = new Intl.NumberFormat(I18N.lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  var nf2 = new Intl.NumberFormat(I18N.lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   var S = { sid: null, timer: null, ageTimer: null, tick: 0, fails: 0, paused: false, last: 0,
             prev: null, hist: [], lan: [], devs: [], nets: [], want: [], kind: null, rareAt: 0, gen: 0, ac: null };
@@ -45,22 +45,22 @@
   // ---------- формат ----------
   function rate(bps) {
     if (!(bps >= 0)) return '—';
-    if (bps < 1e6) return nf0.format(bps / 1e3) + ' кбіт/с';
-    return nf1.format(bps / 1e6) + ' Мбіт/с';
+    if (bps < 1e6) return nf0.format(bps / 1e3) + T(' kbit/s');
+    return nf1.format(bps / 1e6) + T(' Mbit/s');
   }
   function bytes(n) {
     if (!(n >= 0)) return '—';
-    if (n < 1048576) return nf0.format(n / 1024) + ' КБ';
-    if (n < 1073741824) return nf1.format(n / 1048576) + ' МБ';
-    return nf2.format(n / 1073741824) + ' ГБ';
+    if (n < 1048576) return nf0.format(n / 1024) + T(' KB');
+    if (n < 1073741824) return nf1.format(n / 1048576) + T(' MB');
+    return nf2.format(n / 1073741824) + T(' GB');
   }
   function dur(s) {
     if (!(s >= 0)) return '—';
     var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-    if (d) return d + ' д ' + h + ' год';
-    if (h) return h + ' год ' + m + ' хв';
-    if (m) return m + ' хв';
-    return Math.floor(s) + ' с';
+    if (d) return d + T(' d ') + h + T(' h');
+    if (h) return h + T(' h ') + m + T(' min');
+    if (m) return m + T(' min');
+    return Math.floor(s) + T(' s');
   }
   function ip2int(ip) {
     var p = String(ip).split('.'); if (p.length !== 4) return null;
@@ -96,15 +96,15 @@
   $('login-form').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var btn = $('login-btn'), pw = $('pw').value;
-    btn.disabled = true; btn.textContent = 'Вхід…'; text('login-err', '');
+    btn.disabled = true; btn.textContent = T('Logging in…'); text('login-err', '');
     S.sid = null;
     ubus([['session', 'login', { username: 'root', password: pw, timeout: 3600 }]]).then(function (r) {
-      if (!r[0] || !r[0].ubus_rpc_session) { text('login-err', 'Пароль не підійшов. Спробуйте ще раз.'); $('pw').select(); return; }
+      if (!r[0] || !r[0].ubus_rpc_session) { text('login-err', T('Wrong password. Try again.')); $('pw').select(); return; }
       S.sid = r[0].ubus_rpc_session; sessionStorage.setItem(KEY, S.sid); $('pw').value = '';
       showApp();
     }).catch(function () {
-      text('login-err', 'Роутер не відповідає. Перевірте з\u2019єднання.');
-    }).then(function () { btn.disabled = false; btn.textContent = 'Увійти'; });
+      text('login-err', T('The router is not responding. Check the connection.'));
+    }).then(function () { btn.disabled = false; btn.textContent = T('Log in'); });
   });
 
   $('logout').addEventListener('click', function () {
@@ -116,8 +116,8 @@
   $('pause').addEventListener('click', function () {
     S.paused = !S.paused;
     this.setAttribute('aria-pressed', String(S.paused));
-    this.textContent = S.paused ? 'Продовжити' : 'Пауза';
-    if (S.paused) { stop(); state($('live'), 'warn', 'пауза'); } else { state($('live'), 'warn', 'оновлення…'); start(); }
+    this.textContent = S.paused ? T('Resume') : T('Pause');
+    if (S.paused) { stop(); state($('live'), 'warn', T('paused')); } else { state($('live'), 'warn', T('updating…')); start(); }
   });
 
   document.addEventListener('visibilitychange', function () {
@@ -142,7 +142,7 @@
   function age() {
     if (!S.last) return;
     var s = Math.round((Date.now() - S.last) / 1000);
-    text('live-age', s < 2 ? '· щойно' : '· ' + s + ' с тому');
+    text('live-age', s < 2 ? T('· just now') : '· ' + s + T(' s ago'));
   }
   function loop() {
     // rare: раз на 5 хв і на початку; тоді ж оновлюємо й пристрої
@@ -161,13 +161,13 @@
     }
     job.then(function () {
       S.fails = 0; S.last = Date.now(); age();
-      if ($('live').className !== 'live ok') state($('live'), 'ok', 'наживо');
+      if ($('live').className !== 'live ok') state($('live'), 'ok', T('live'));
     }).catch(function (e) {
       if (gen !== S.gen) return 'stale';
-      if (e instanceof AuthError) { showLogin('Сеанс завершився. Увійдіть знову.'); return 'auth'; }
+      if (e instanceof AuthError) { showLogin(T('Session expired. Please log in again.')); return 'auth'; }
       // після збою не повторюємо дорогі запити позачергово: зайнятому роутеру це лише додало б роботи
       S.fails++; S.prev = null;
-      state($('live'), 'bad', 'немає зв\u2019язку з роутером');
+      state($('live'), 'bad', T('no connection to the router'));
     }).then(function (r) {
       if (r === 'auth' || r === 'stale' || gen !== S.gen || document.hidden || !S.sid) return;
       S.timer = setTimeout(loop, Math.min(FAST * Math.pow(2, S.fails), 30000));
@@ -205,8 +205,8 @@
   }
 
   function renderBoard(b) {
-    text('host', b.hostname || 'Роутер');
-    document.title = (b.hostname || 'Роутер') + ' · панель';
+    text('host', b.hostname || T('Router'));
+    document.title = (b.hostname || T('Router')) + T(' · panel');
     text('model', b.model || '');
     text('fw', b.release ? (b.release.distribution + ' ' + b.release.version) : '—');
   }
@@ -215,13 +215,13 @@
     var m = i.memory || {}, used = m.total - (m.available != null ? m.available : m.free);
     var mp = m.total ? used / m.total * 100 : 0;
     text('mem-pct', nf0.format(mp) + ' %'); bar('mem-bar', mp);
-    text('mem-note', 'вільно ' + bytes(m.total - used) + ' з ' + bytes(m.total));
+    text('mem-note', T('free ') + bytes(m.total - used) + T(' of ') + bytes(m.total));
     var f = i.root || {}, fp = f.total ? f.used / f.total * 100 : 0;      // root.* у кілобайтах
     text('fl-pct', nf0.format(fp) + ' %'); bar('fl-bar', fp);
-    text('fl-note', 'вільно ' + bytes((f.avail || 0) * 1024) + ' з ' + bytes((f.total || 0) * 1024));
+    text('fl-note', T('free ') + bytes((f.avail || 0) * 1024) + T(' of ') + bytes((f.total || 0) * 1024));
     var l = (i.load || []).map(function (x) { return nf2.format(x / 65536); });
     text('load-1', l[0] || '—');
-    text('load-note', l.length === 3 ? 'за 5 хв: ' + l[1] + ', за 15 хв: ' + l[2] : '');
+    text('load-note', l.length === 3 ? T('5 min: ') + l[1] + T(', 15 min: ') + l[2] : '');
     text('uptime', dur(i.uptime));
   }
 
@@ -241,9 +241,9 @@
 
     // інтернет
     var ws = $('wan-state');
-    if (!wan) { state(ws, 'warn', 'Не налаштовано'); ['wan-ip', 'wan-gw', 'wan-dns', 'wan-up'].forEach(function (id) { text(id, '—'); }); }
+    if (!wan) { state(ws, 'warn', T('Not configured')); ['wan-ip', 'wan-gw', 'wan-dns', 'wan-up'].forEach(function (id) { text(id, '—'); }); }
     else {
-      state(ws, wan.up ? 'ok' : 'bad', wan.up ? 'Підключено' : 'Немає з\u2019єднання');
+      state(ws, wan.up ? 'ok' : 'bad', wan.up ? T('Connected') : T('No connection'));
       var a = (wan['ipv4-address'] || [])[0], gw = (wan.route || []).filter(function (r) { return r.mask === 0 && r.nexthop; })[0];
       text('wan-ip', a ? a.address + '/' + a.mask : '—');
       text('wan-gw', gw ? gw.nexthop : '—');
@@ -283,14 +283,14 @@
     if (!fresh('net', data)) return;
     var body = $('net-body'), rows = data.map(function (d) {
       var tr = el('tr'), n = el('td', 'name', d[0]); n.appendChild(el('span', 'sub', d[1]));
-      var stt = el('td'); stt.appendChild(el('span', d[2] ? 'ok' : 'muted', d[2] ? 'працює' : 'вимкнено'));
+      var stt = el('td'); stt.appendChild(el('span', d[2] ? 'ok' : 'muted', d[2] ? T('up') : T('off')));
       tr.appendChild(n); tr.appendChild(stt);
       tr.appendChild(el('td', 'mono', d[3]));
       tr.appendChild(el('td', 'hide-sm', d[4]));
       tr.appendChild(el('td', 'hide-sm', d[5]));
       return tr;
     });
-    if (!rows.length) { var e = el('tr'); var c = el('td', 'muted', 'Мереж немає'); c.colSpan = 5; e.appendChild(c); rows.push(e); }
+    if (!rows.length) { var e = el('tr'); var c = el('td', 'muted', T('No networks')); c.colSpan = 5; e.appendChild(c); rows.push(e); }
     body.replaceChildren.apply(body, rows);
   }
 
@@ -302,11 +302,11 @@
       }).join(' ');
     }
     $('spark-down').setAttribute('points', pts(0)); $('spark-up').setAttribute('points', pts(1));
-    text('sp-note', 'остання хвилина · пік ' + rate(max));
+    text('sp-note', T('last minute · peak ') + rate(max));
   }
 
   // ---------- повільні дані: пристрої й Wi-Fi ----------
-  var BAND = { '2g': '2,4 ГГц', '5g': '5 ГГц', '6g': '6 ГГц' };
+  var BAND = { '2g': T('2.4 GHz'), '5g': T('5 GHz'), '6g': T('6 GHz') };
 
   // Опис мереж Wi-Fi (назва, канал, захист). Це найдорожчий запит (на MT7621 близько 90 мс роботи роутера),
   // а змінюється він лише після переналаштування, тому питаємо раз на 5 хв.
@@ -365,7 +365,7 @@
       return (b.wifi ? 1 : 0) - (a.wifi ? 1 : 0) || (ip2int(a.ip) || 0) - (ip2int(b.ip) || 0);
     });
     var onWifi = S.devs.filter(function (d) { return d.wifi; }).length;
-    text('dev-count', S.devs.length + (onWifi ? ' · на Wi-Fi: ' + onWifi : ''));
+    text('dev-count', S.devs.length + (onWifi ? T(' · on Wi-Fi: ') + onWifi : ''));
     renderDevices();
   }
 
@@ -375,7 +375,7 @@
     if (typeof dbm !== 'number' || !dbm) { td.textContent = '—'; td.className = 'muted'; return td; }
     var s = el('span', 'sig l' + sigLevel(dbm)); s.setAttribute('aria-hidden', 'true');
     for (var i = 0; i < 4; i++) s.appendChild(el('i'));
-    td.appendChild(s); td.appendChild(document.createTextNode(dbm + ' дБм'));
+    td.appendChild(s); td.appendChild(document.createTextNode(dbm + T(' dBm')));
     return td;
   }
 
@@ -388,20 +388,20 @@
       return [d.mac, d.name, d.ip, d.wifi && [d.wifi.net.ifname, d.wifi.signal, d.wifi.tx, d.wifi.rx], d.lease > 0 ? dur(d.lease) : d.lease];
     })])) return;
     list.forEach(function (d) {
-      var tr = el('tr'), n = el('td', 'name', d.name || 'Без назви');
-      var kind = d.wifi ? 'Wi-Fi' + (d.wifi.net.band ? ' ' + d.wifi.net.band : '') : 'Дріт або не на зв\u2019язку';
+      var tr = el('tr'), n = el('td', 'name', d.name || T('Unnamed'));
+      var kind = d.wifi ? 'Wi-Fi' + (d.wifi.net.band ? ' ' + d.wifi.net.band : '') : T('Wired or offline');
       n.appendChild(el('span', 'sub', d.mac));
       n.appendChild(el('span', 'sub show-sm', (d.ip ? d.ip + ' · ' : '') + kind));   // на телефоні колонки "Адреса" й "Підключення" сховано, вони тут
       tr.appendChild(n);
       tr.appendChild(el('td', 'mono hide-sm', d.ip || '—'));
       var c = el('td', 'hide-sm'); c.appendChild(el('span', 'tag', kind)); tr.appendChild(c);
       tr.appendChild(sigNode(d.wifi && d.wifi.signal));
-      tr.appendChild(el('td', 'hide-sm', d.wifi && (d.wifi.tx || d.wifi.rx) ? '↓ ' + nf0.format((d.wifi.tx || 0) / 1000) + ' · ↑ ' + nf0.format((d.wifi.rx || 0) / 1000) + ' Мбіт/с' : '—'));
-      tr.appendChild(el('td', 'hide-sm', d.lease > 0 ? 'ще ' + dur(d.lease) : d.lease != null ? 'постійна' : '—'));
+      tr.appendChild(el('td', 'hide-sm', d.wifi && (d.wifi.tx || d.wifi.rx) ? '↓ ' + nf0.format((d.wifi.tx || 0) / 1000) + ' · ↑ ' + nf0.format((d.wifi.rx || 0) / 1000) + T(' Mbit/s') : '—'));
+      tr.appendChild(el('td', 'hide-sm', d.lease > 0 ? T('left: ') + dur(d.lease) : d.lease != null ? T('permanent') : '—'));
       rows.push(tr);
     });
     if (!rows.length) {
-      var e = el('tr'), cell = el('td', 'muted', q ? 'Нічого не знайдено за запитом «' + q + '»' : 'Пристроїв поки не видно');
+      var e = el('tr'), cell = el('td', 'muted', q ? T('Nothing found for "') + q + '»' : T('No devices seen yet'));
       cell.colSpan = 6; e.appendChild(cell); rows.push(e);
     }
     body.replaceChildren.apply(body, rows);
@@ -413,20 +413,20 @@
     nets.forEach(function (n) {
       var a = el('div', 'wifi'), top = el('p', 'row');
       top.appendChild(el('b', null, n.ssid));
-      top.appendChild(el('span', n.up ? 'ok' : 'muted', n.up ? 'працює' : 'вимкнено'));
+      top.appendChild(el('span', n.up ? 'ok' : 'muted', n.up ? T('up') : T('off')));
       a.appendChild(top);
       var bits = [];
       if (n.band) bits.push(n.band);
-      if (n.channel) bits.push('канал ' + n.channel);
-      bits.push('пристроїв: ' + n.sta);
+      if (n.channel) bits.push(T('channel ') + n.channel);
+      bits.push(T('devices: ') + n.sta);
       var open = n.enc && n.enc.enabled === false;
-      if (n.enc && n.enc.enabled) bits.push('захист ' + (n.enc.wpa && n.enc.wpa.length ? 'WPA' + Math.max.apply(null, n.enc.wpa) : 'є'));
-      if (n.noise) bits.push('шум ' + n.noise + ' дБм');
+      if (n.enc && n.enc.enabled) bits.push(T('security ') + (n.enc.wpa && n.enc.wpa.length ? 'WPA' + Math.max.apply(null, n.enc.wpa) : T('on')));
+      if (n.noise) bits.push(T('noise ') + n.noise + T(' dBm'));
       a.appendChild(el('p', 'muted small', bits.join(' · ')));
-      if (open && n.up) a.appendChild(el('p', 'warn small', 'Без пароля: під\u2019єднатися може будь-хто поруч.'));
+      if (open && n.up) a.appendChild(el('p', 'warn small', T('No password: anyone nearby can connect.')));
       items.push(a);
     });
-    if (!items.length) items.push(el('p', 'muted', 'На цьому пристрої немає Wi-Fi.'));
+    if (!items.length) items.push(el('p', 'muted', T('This device has no Wi-Fi.')));
     box.replaceChildren.apply(box, items);
   }
 

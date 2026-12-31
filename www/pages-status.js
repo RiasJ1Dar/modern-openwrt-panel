@@ -1,29 +1,29 @@
 /* Сторінки «Стан»: журнали, процеси, з'єднання, правила фаєрвола, графіки, ефір Wi-Fi. Нічого не змінюють, крім зупинки процесу. */
 'use strict';
 (function () {
-  var h = P.h, G = 'Стан';
-  var LEVEL = ['аварія', 'тривога', 'критично', 'помилка', 'увага', 'примітка', 'інфо', 'налагодження'];
+  var h = P.h, G = T('Status');
+  var LEVEL = [T('emergency'), T('alert'), T('critical'), T('error'), T('warning'), T('notice'), T('info'), T('debug')];
   function two(n) { return (n < 10 ? '0' : '') + n; }
   function clock(ms) { var d = new Date(ms); return two(d.getDate()) + '.' + two(d.getMonth() + 1) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()); }
 
   // текстовий журнал з пошуком і автооновленням
   function logPage(view, load, hint) {
-    var q = h('input', { type: 'search', placeholder: 'Пошук у журналі', 'aria-label': 'Пошук у журналі' }), out = P.pre(''), lines = [], auto = h('input', { type: 'checkbox', id: 'log-auto', checked: true });
+    var q = h('input', { type: 'search', placeholder: T('Search the log'), 'aria-label': T('Search the log') }), out = P.pre(''), lines = [], auto = h('input', { type: 'checkbox', id: 'log-auto', checked: true });
     var count = h('span', 'muted small');
     function draw() {
       var t = q.value.trim().toLowerCase(), list = t ? lines.filter(function (l) { return l.toLowerCase().indexOf(t) >= 0; }) : lines;
       var stick = out.scrollTop + out.clientHeight >= out.scrollHeight - 30;
-      out.textContent = list.join('\n') || 'Порожньо'; count.textContent = list.length + ' з ' + lines.length + ' рядків';
+      out.textContent = list.join('\n') || T('Empty'); count.textContent = list.length + T(' of ') + lines.length + T(' lines');
       if (stick) out.scrollTop = out.scrollHeight;
     }
     function refresh() { return load().then(function (l) { lines = l; draw(); }); }
     q.addEventListener('input', draw);
-    P.clear(view).appendChild(P.card(null, h('div', 'row', q, h('div', 'fld chk', h('label', { 'for': 'log-auto' }, auto, h('span', { text: 'оновлювати' }))), P.btn('Оновити', function () { refresh().catch(P.fail); }, 'small'),
-      P.btn('Зберегти у файл', function () { var a = h('a', { href: URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/plain' })), download: 'log.txt' }); a.click(); }, 'small')), hint && h('p', { cls: 'muted small', text: hint }), out, count));
+    P.clear(view).appendChild(P.card(null, h('div', 'row', q, h('div', 'fld chk', h('label', { 'for': 'log-auto' }, auto, h('span', { text: T('auto-refresh') }))), P.btn(T('Refresh'), function () { refresh().catch(P.fail); }, 'small'),
+      P.btn(T('Save to file'), function () { var a = h('a', { href: URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/plain' })), download: 'log.txt' }); a.click(); }, 'small')), hint && h('p', { cls: 'muted small', text: hint }), out, count));
     out.scrollTop = 1e9;
     return refresh().then(function () { out.scrollTop = out.scrollHeight; P.every(5000, function () { return auto.checked ? refresh() : null; }); });
   }
-  P.page('status/log', { group: G, title: 'Журнал системи', render: function (view) {
+  P.page('status/log', { group: G, title: T('System log'), render: function (view) {
     return logPage(view, function () {
       return P.soft('log', 'read', { lines: 500, stream: false, oneshot: true }).then(function (r) {
         if (r && r.log) return r.log.map(function (e) { return clock(e.time) + ' ' + (LEVEL[e.priority & 7] || '') + ': ' + e.msg; });
@@ -31,14 +31,14 @@
       });
     });
   } });
-  P.page('status/dmesg', { group: G, title: 'Журнал ядра', render: function (view) {
+  P.page('status/dmesg', { group: G, title: T('Kernel log'), render: function (view) {
     return logPage(view, function () {
       return P.exec('/bin/dmesg', ['-r']).then(function (x) { return x.out.split('\n').filter(Boolean).map(function (l) { return l.replace(/^<(\d+)>/, function (m, p) { return (LEVEL[p & 7] || '') + ' '; }); }); });
-    }, 'Повідомлення ядра: драйвери, мережеві порти, Wi-Fi.');
+    }, T('Kernel messages: drivers, network ports, Wi-Fi.'));
   } });
 
   // ---------- процеси ----------
-  P.page('status/proc', { group: G, title: 'Процеси', render: function (view) {
+  P.page('status/proc', { group: G, title: T('Processes'), render: function (view) {
     var box = h('div');
     function parsePs(t) {
       var ls = t.split('\n').filter(Boolean), head = ls.shift() || '', at = head.indexOf('COMMAND');
@@ -50,20 +50,20 @@
       return get.then(function (list) {
         list.sort(function (a, b) { return (parseFloat(b['%CPU']) || 0) - (parseFloat(a['%CPU']) || 0) || (parseInt(b.VSZ, 10) || 0) - (parseInt(a.VSZ, 10) || 0); });
         var kill = function (p, sig, label) { return P.btn(label, function () {
-          P.confirm(label + ' процес ' + p.PID + '?', p.COMMAND, label, true).then(function (y) { if (y) P.exec('/bin/kill', ['-' + sig, String(p.PID)]).then(function () { P.toast('Сигнал надіслано'); setTimeout(load, 800); }, P.fail); });
+          P.confirm(label + T(' process ') + p.PID + '?', p.COMMAND, label, true).then(function (y) { if (y) P.exec('/bin/kill', ['-' + sig, String(p.PID)]).then(function () { P.toast(T('Signal sent')); setTimeout(load, 800); }, P.fail); });
         }, 'small'); };
         var rows = list.filter(function (p) { return !/^\[.*\]$/.test(p.COMMAND); }).map(function (p) {
-          return [p.PID, p.USER, h('span', { cls: 'mono', text: p.COMMAND }), p['%CPU'] || '—', p['%MEM'] || (p.VSZ ? p.VSZ + ' КБ' : '—'), h('div', 'row', kill(p, 'TERM', 'Завершити'), kill(p, 'KILL', 'Вбити'))];
+          return [p.PID, p.USER, h('span', { cls: 'mono', text: p.COMMAND }), p['%CPU'] || '—', p['%MEM'] || (p.VSZ ? p.VSZ + T(' KB') : '—'), h('div', 'row', kill(p, 'TERM', T('Terminate')), kill(p, 'KILL', T('Kill')))];
         });
-        P.clear(box).appendChild(P.table(['PID', 'Власник', 'Команда', 'Процесор', 'Пам\u2019ять', ''], rows));
+        P.clear(box).appendChild(P.table(['PID', T('Owner'), T('Command'), T('CPU'), T('Memory'), ''], rows));
       });
     }
-    P.clear(view).appendChild(P.card(null, h('div', 'row', P.btn('Оновити', function () { load().catch(P.fail); }, 'small'), h('span', { cls: 'muted small', text: 'Службові потоки ядра приховано.' })), box));
+    P.clear(view).appendChild(P.card(null, h('div', 'row', P.btn(T('Refresh'), function () { load().catch(P.fail); }, 'small'), h('span', { cls: 'muted small', text: T('Kernel threads are hidden.') })), box));
     return load();
   } });
 
   // ---------- з'єднання ----------
-  P.page('status/conn', { group: G, title: 'З\u2019єднання', render: function (view) {
+  P.page('status/conn', { group: G, title: T('Connections'), render: function (view) {
     var box = h('div'), sum = h('p', 'muted');
     function fromProc(t) {
       return (t || '').split('\n').filter(Boolean).map(function (l) {
@@ -75,14 +75,14 @@
       var get = P.has('luci', 'getConntrackList') ? P.soft('luci', 'getConntrackList').then(function (r) { return (r || {}).result || []; }) : P.read('/proc/net/nf_conntrack').then(fromProc);
       return Promise.all([get, P.read('/proc/sys/net/netfilter/nf_conntrack_count'), P.read('/proc/sys/net/netfilter/nf_conntrack_max')]).then(function (r) {
         var list = r[0].sort(function (a, b) { return (b.bytes || 0) - (a.bytes || 0); });
-        sum.textContent = 'Зараз з\u2019єднань: ' + ((r[1] || '').trim() || list.length) + (r[2] ? ' з ' + r[2].trim() + ' можливих' : '') + '. Показано найактивніші.';
+        sum.textContent = T('Connections now: ') + ((r[1] || '').trim() || list.length) + (r[2] ? T(' of ') + r[2].trim() + T(' maximum') : '') + T('. The most active are shown.');
         var rows = list.slice(0, 200).map(function (c) {
           return [(c.layer4 || '').toUpperCase(), h('span', { cls: 'mono', text: c.src + (c.sport ? ':' + c.sport : '') }), h('span', { cls: 'mono', text: c.dst + (c.dport ? ':' + c.dport : '') }), P.bytes(c.bytes), c.packets || '—'];
         });
-        P.clear(box).appendChild(P.table(['Протокол', 'Звідки', 'Куди', 'Передано', 'Пакетів'], rows, 'З\u2019єднань немає.'));
+        P.clear(box).appendChild(P.table([T('Protocol'), T('From'), T('To'), T('Transferred'), T('Packets')], rows, T('No connections.')));
       });
     }
-    P.clear(view).appendChild(P.card(null, h('div', 'row', P.btn('Оновити', function () { load().catch(P.fail); }, 'small')), sum, box));
+    P.clear(view).appendChild(P.card(null, h('div', 'row', P.btn(T('Refresh'), function () { load().catch(P.fail); }, 'small')), sum, box));
     return load();
   } });
 
@@ -111,16 +111,16 @@
     });
     Object.keys(chains).forEach(function (k) {
       var c = chains[k];
-      out.push(c.family + ' ' + c.table + ' / ' + c.name + (c.hook ? '   [' + c.type + ', ' + c.hook + ', пріоритет ' + c.prio + ', типово ' + c.policy + ']' : ''));
+      out.push(c.family + ' ' + c.table + ' / ' + c.name + (c.hook ? '   [' + c.type + ', ' + c.hook + T(', priority ') + c.prio + T(', policy ') + c.policy + ']' : ''));
       c.rules.forEach(function (r) { out.push('    ' + r); }); out.push('');
     });
     return out.join('\n');
   }
-  P.page('status/nft', { group: G, title: 'Правила фаєрвола', render: function (view) {
+  P.page('status/nft', { group: G, title: T('Firewall rules'), render: function (view) {
     return P.exec('/usr/sbin/nft', ['--terse', 'list', 'ruleset']).then(function (r) { if (r.code || !r.out) throw new Error('x'); return r.out; }).catch(function () {
       return P.exec('/usr/sbin/nft', ['--terse', '--json', 'list', 'ruleset']).then(function (r) { return nftText(JSON.parse(r.out)); });
     }).then(function (t) {
-      P.clear(view).appendChild(P.card(null, h('p', { cls: 'muted small', text: 'Те, що справді діє в ядрі зараз (nftables). Змінюється на сторінках розділу «Фаєрвол».' }), P.pre(t)));
+      P.clear(view).appendChild(P.card(null, h('p', { cls: 'muted small', text: T('What is really active in the kernel right now (nftables). Changed on the pages of the "Firewall" section.') }), P.pre(t)));
     });
   } });
 
@@ -135,21 +135,21 @@
       arr.forEach(function (v, i) { data[i].push(v); if (data[i].length > N) data[i].shift(); vals[i].textContent = v == null ? '—' : fmt(v); });
       data.forEach(function (d) { d.forEach(function (v) { if (v > max) max = v; }); });
       data.forEach(function (d, i) { lines[i].setAttribute('points', d.map(function (v, n) { return ((N - d.length + n) / (N - 1) * 100).toFixed(1) + ',' + (39 - (max ? (v || 0) / max * 38 : 0)).toFixed(1); }).join(' ')); });
-      peak.textContent = 'Найбільше на графіку: ' + fmt(max) + '. Крок 3 с, вікно 5 хв.';
+      peak.textContent = T('Peak on the chart: ') + fmt(max) + T('. Step 3 s, window 5 min.');
     } };
   }
-  function bps(v) { return v < 1e6 ? (v / 1e3).toFixed(0) + ' кбіт/с' : (v / 1e6).toFixed(1) + ' Мбіт/с'; }
-  P.page('status/live', { group: G, title: 'Графіки', render: function (view) {
+  function bps(v) { return v < 1e6 ? (v / 1e3).toFixed(0) + T(' kbit/s') : (v / 1e6).toFixed(1) + T(' Mbit/s'); }
+  P.page('status/live', { group: G, title: T('Charts'), render: function (view) {
     return Promise.all([P.call('network.device', 'status'), P.wifiIfaces ? P.wifiIfaces() : []]).then(function (r) {
       var devs = Object.keys(r[0]).filter(function (d) { return d !== 'lo' && r[0][d].up; }).sort(), wl = r[1] || [];
-      var sel = h('select', { 'aria-label': 'Мережевий пристрій' }, devs.map(function (d) { return h('option', { value: d, text: d }); }));
+      var sel = h('select', { 'aria-label': T('Network device') }, devs.map(function (d) { return h('option', { value: d, text: d }); }));
       if (devs.indexOf('wan') >= 0) sel.value = 'wan'; else if (devs.indexOf('br-lan') >= 0) sel.value = 'br-lan';
-      var cT = chart('Швидкість', ['прийом', 'передача'], bps), cL = chart('Навантаження процесора', ['за 1 хв', 'за 5 хв', 'за 15 хв'], function (v) { return v.toFixed(2); });
-      var cC = chart('З\u2019єднання', ['активних'], function (v) { return String(Math.round(v)); });
-      var cW = wl.map(function (i) { return chart('Wi-Fi ' + (i.ssid || i.ifname), ['сигнал, дБм над шумом', 'швидкість, Мбіт/с'], function (v) { return v.toFixed(0); }); });
+      var cT = chart(T('Speed'), [T('download'), T('upload')], bps), cL = chart(T('CPU load'), [T('1 min'), T('5 min'), T('15 min')], function (v) { return v.toFixed(2); });
+      var cC = chart(T('Connections'), [T('active')], function (v) { return String(Math.round(v)); });
+      var cW = wl.map(function (i) { return chart('Wi-Fi ' + (i.ssid || i.ifname), [T('signal, dB above noise'), T('rate, Mbit/s')], function (v) { return v.toFixed(0); }); });
       var prev = null;
       sel.addEventListener('change', function () { prev = null; });
-      P.clear(view); view.appendChild(P.card(null, h('div', 'row', h('label', { text: 'Пристрій для графіка швидкості:' }), sel)));
+      P.clear(view); view.appendChild(P.card(null, h('div', 'row', h('label', { text: T('Device for the speed chart:') }), sel)));
       [cT, cL, cC].concat(cW).forEach(function (c) { view.appendChild(c.node); });
       P.every(3000, function () {
         var calls = [['network.device', 'status', { name: sel.value }], ['system', 'info'], ['file', 'read', { path: '/proc/sys/net/netfilter/nf_conntrack_count' }]]
@@ -166,10 +166,10 @@
   } });
 
   // ---------- ефір Wi-Fi ----------
-  P.page('status/air', { group: G, title: 'Ефір Wi-Fi', need: function (f) { return f.wifi && P.has('iwinfo'); }, render: function (view) {
+  P.page('status/air', { group: G, title: T('Wi-Fi scan'), need: function (f) { return f.wifi && P.has('iwinfo'); }, render: function (view) {
     var box = h('div', 'stack');
     function scan() {
-      P.clear(box).appendChild(h('p', { cls: 'muted', text: 'Слухаю ефір, це триває до 15 секунд…' }));
+      P.clear(box).appendChild(h('p', { cls: 'muted', text: T('Scanning, this takes up to 15 seconds…') }));
       return P.wifiIfaces().then(function (ifs) {
         var seen = {}; ifs = ifs.filter(function (i) { if (seen[i.radio]) return false; seen[i.radio] = 1; return true; });
         return Promise.all(ifs.map(function (i) { return P.call('iwinfo', 'scan', { device: i.ifname }, 40000).catch(function () { return null; }); })).then(function (res) {
@@ -177,17 +177,17 @@
           ifs.forEach(function (i, n) {
             var list = ((res[n] || {}).results || []).sort(function (a, b) { return b.signal - a.signal; }), per = {}, max = 1;
             list.forEach(function (x) { per[x.channel] = (per[x.channel] || 0) + 1; if (per[x.channel] > max) max = per[x.channel]; });
-            var bars = Object.keys(per).sort(function (a, b) { return a - b; }).map(function (c) { var b = h('i', 'hbar'); b.style.setProperty('--v', (per[c] / max * 100).toFixed(0) + '%'); return ['канал ' + c, per[c] + ' мереж', b]; });
-            var rows = list.map(function (x) { return [x.ssid || '(прихована)', x.channel, x.signal + ' дБм', (x.encryption && x.encryption.enabled) ? 'з паролем' : 'відкрита', h('span', { cls: 'mono', text: x.bssid })]; });
-            box.appendChild(P.card('Радіо ' + i.radio + ' (' + i.ifname + ')', res[n] ? null : h('p', { cls: 'err', text: 'Це радіо не змогло просканувати ефір.' }),
-              P.table(['Канал', 'Скільки мереж', 'Зайнятість'], bars, 'Мереж не знайдено.'), P.table(['Мережа', 'Канал', 'Сигнал', 'Захист', 'BSSID'], rows, '')));
+            var bars = Object.keys(per).sort(function (a, b) { return a - b; }).map(function (c) { var b = h('i', 'hbar'); b.style.setProperty('--v', (per[c] / max * 100).toFixed(0) + '%'); return [T('channel ') + c, per[c] + T(' networks'), b]; });
+            var rows = list.map(function (x) { return [x.ssid || T('(hidden)'), x.channel, x.signal + T(' dBm'), (x.encryption && x.encryption.enabled) ? T('with password') : T('open'), h('span', { cls: 'mono', text: x.bssid })]; });
+            box.appendChild(P.card(T('Radio ') + i.radio + ' (' + i.ifname + ')', res[n] ? null : h('p', { cls: 'err', text: T('This radio could not scan.') }),
+              P.table([T('Channel'), T('Number of networks'), T('Occupancy')], bars, T('No networks found.')), P.table([T('Network'), T('Channel'), T('Signal'), T('Security'), 'BSSID'], rows, '')));
           });
-          if (!ifs.length) box.appendChild(h('p', { cls: 'muted', text: 'Увімкнених радіомодулів немає.' }));
+          if (!ifs.length) box.appendChild(h('p', { cls: 'muted', text: T('No radios are enabled.') }));
         });
       });
     }
-    P.clear(view).appendChild(P.card(null, h('p', { cls: 'muted', text: 'Показує сусідні мережі й на яких каналах тісно. Під час сканування Wi-Fi може на мить пригальмувати.' }),
-      h('div', 'row', P.btn('Сканувати ефір', function () { scan().catch(P.fail); }, 'primary'))));
+    P.clear(view).appendChild(P.card(null, h('p', { cls: 'muted', text: T('Shows nearby networks and which channels are crowded. Wi-Fi may stutter for a moment during the scan.') }),
+      h('div', 'row', P.btn(T('Scan'), function () { scan().catch(P.fail); }, 'primary'))));
     view.appendChild(box);
   } });
 })();

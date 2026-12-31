@@ -4,3 +4,4 @@ dist/
 tools/*
 !tools/make-installer.py
 __pycache__/
+!tools/check-lang.py
